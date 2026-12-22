@@ -17,10 +17,18 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Score** aus Priorität, Vorfreude, Zeitdruck, Aufwand und Stimmung; Gewichte unter *Einstellungen* einstellbar.
   Sortierung nach Score, Titel, Autor:in, Seiten, Datum oder Format; „Als Nächstes“ mit ↑/↓ ordnen.
 - **Lesefortschritt** als Seite, Prozent oder Kapitel, mit Verlauf, Fortschrittsbalken und grober Restdauer.
+  Auf der Karte „Lese gerade“ reicht es, die Seite einzutippen und „Eintragen“ zu drücken; „…“ öffnet den ausführlichen Dialog.
 - **Metadaten-Suche** über ISBN oder Titel + Autor:in bei der Deutschen Nationalbibliothek, Google Books
   und Open Library. Vorschläge werden feldweise angezeigt (neu / abweichend / identisch) und nur mit
   Bestätigung übernommen; die Herkunft jedes Feldes wird gespeichert. Cover werden lokal gespeichert.
-- **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle).
+- **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle). Auf dem iPhone öffnet
+  „Export JSON“ das Teilen-Menü, z. B. für „In Dateien sichern“ → iCloud Drive.
+- **Nochmal lesen** (Detailseite eines gelesenen oder abgebrochenen Buchs): Der bisherige Durchgang
+  bleibt mit Daten, Verlauf und Bewertung erhalten und zählt weiter in der Statistik.
+- **Zitate** je Buch (Detailseite) mit optionaler Seite; im Album liegt eine Mappe „Zitate“.
+- **Jahresziel** (Einstellungen → Lesejahr): im Regal „2 / 24“, in der Statistik, ob du im Plan liegst.
+- **Erinnerung an die Sicherung**: Ist der letzte Export länger als 30 Tage her (oder gab es bei
+  mindestens 5 Büchern noch keinen), erscheint im Regal ein Hinweis. „Später“ pausiert ihn 7 Tage.
 
 ## Als App auf dem iPhone
 
@@ -42,6 +50,14 @@ Alles funktioniert, nur der Offline-Modus nicht (der braucht eine `http(s)`-Adre
 
 Eine Schritt-für-Schritt-Anleitung für die Veröffentlichung über GitHub Pages steht in
 [ANLEITUNG.md](ANLEITUNG.md).
+
+## Schriften
+
+Source Serif 4, IBM Plex Sans und IBM Plex Mono liegen im Ordner `fonts/` (SIL Open Font License,
+siehe `fonts/OFL-*.txt`) und kommen über `css/fonts.css`. Die App ruft dafür nichts bei Google auf.
+`css/tokens-porto.css` ist bis auf eine Zeile unverändert aus dem Porto-Paket: Die `@import`-Zeile
+für Google Fonts ist durch `@import url("fonts.css");` ersetzt. Nach einem Porto-Update diese Zeile
+wieder so ersetzen; `npm test` meldet es, falls es vergessen wurde.
 
 ## Updates ausrollen
 

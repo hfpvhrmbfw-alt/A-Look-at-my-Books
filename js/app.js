@@ -13,7 +13,7 @@
 'use strict';
 
 const STORAGE_KEY = Model.KEYS.v2;
-const LAST_EXPORT_KEY = 'buecher-tracker.lastExport';          // Datum des letzten JSON-Exports
+const LAST_EXPORT_KEY = Backup.KEYS.lastExport;   // Datum des letzten JSON-Exports (ISO-Zeitstempel)
 const BEFORE_RESTORE_KEY = 'buecher-tracker.v2.vorWiederherstellung'; // Stand vor "Backup wiederherstellen"
 const STATUSES = Model.STATUSES;
 
@@ -560,7 +560,7 @@ function deleteBook(id) {
   }
   saveState();
   render();
-  showToast(`„${work.title}" gelöscht`, true);
+  showToast(`„${work.title}" gelöscht`, undoDelete);
 }
 
 /** Stellt das zuletzt gelöschte Buch an seiner alten Position wieder her. */
@@ -879,11 +879,38 @@ function nowTicket(book) {
   const foot = el('div', 'now-foot');
   const progressBox = progressElement(entry);
   if (progressBox) foot.appendChild(progressBox);
-  const pBtn = el('button', 'btn btn-primary', 'Fortschritt');
-  pBtn.type = 'button';
-  pBtn.dataset.action = 'progress';
-  pBtn.dataset.id = book.id;
-  foot.appendChild(pBtn);
+  const unit = quickUnit(entry);
+  if (unit) {
+    // Schnell eintragen: Seite (oder Prozent) tippen, fertig. "…" öffnet den ausführlichen Dialog.
+    const form = el('form', 'quick-progress');
+    form.dataset.id = book.id;
+    form.dataset.unit = unit;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.min = '0';
+    if (unit === 'percent') input.max = '100';
+    input.name = 'value';
+    input.placeholder = unit === 'percent' ? '%' : 'Seite';
+    input.setAttribute('aria-label', unit === 'percent' ? `Neuer Stand in Prozent für ${book.title}` : `Neue Seite für ${book.title}`);
+    input.enterKeyHint = 'done';
+    const ok = el('button', 'btn btn-primary', 'Eintragen');
+    ok.type = 'submit';
+    const more = el('button', 'iconbtn quick-more');
+    more.type = 'button';
+    more.dataset.action = 'progress';
+    more.dataset.id = book.id;
+    more.setAttribute('aria-label', 'Fortschritt ausführlich eintragen');
+    more.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>';
+    form.append(input, ok, more);
+    foot.appendChild(form);
+  } else {
+    const pBtn = el('button', 'btn btn-primary', 'Fortschritt');
+    pBtn.type = 'button';
+    pBtn.dataset.action = 'progress';
+    pBtn.dataset.id = book.id;
+    foot.appendChild(pBtn);
+  }
   content.appendChild(foot);
   const stub = el('div', 'ticket-stub', pct != null ? `${Math.round(pct)} % gelesen` : 'Lese gerade');
   stub.setAttribute('aria-hidden', 'true');
@@ -892,19 +919,48 @@ function nowTicket(book) {
   return li;
 }
 
+/** Einheit fürs schnelle Eintragen: wie im Dialog; bei Kapiteln (braucht mehr Angaben) keine. */
+function quickUnit(entry) {
+  const p = entry.progress;
+  const used = p.log.length || p.page != null || p.percent != null || p.chapter != null;
+  const unit = used ? p.unit : (readingFormat(entry) === 'ebook' && !totalPagesOf(entry) ? 'percent' : 'page');
+  return unit === 'page' || unit === 'percent' ? unit : null;
+}
+
+/** Schnell eingetragener Stand von der Abrisskarte "Lese gerade". */
+function quickProgress(form) {
+  const entry = state.entries.find((e) => e.id === form.dataset.id);
+  const input = form.elements.value;
+  if (!entry || input.value === '' || !(Number(input.value) >= 0)) { input.focus(); return; }
+  const unit = form.dataset.unit;
+  Progress.record(entry.progress, { unit, value: Number(input.value), date: Progress.today() }, totalPagesOf(entry));
+  saveState();
+  input.blur();
+  render();
+  showToast(unit === 'percent' ? `${Math.round(Number(input.value))} % eingetragen` : `Seite ${Math.round(Number(input.value))} eingetragen`);
+}
+
 /** Wie viele Bücher wurden im laufenden Jahr gelesen (Enddatum in diesem Jahr)? */
 function readThisYear() {
   const year = String(new Date().getFullYear());
-  return state.entries.filter((e) => e.status === 'read' && (e.progress.endDate || '').startsWith(year)).length;
+  const rounds = state.entries.flatMap((e) => [{ status: e.status, progress: e.progress }].concat(e.pastReads || []));
+  return rounds.filter((r) => r.status === 'read' && (r.progress.endDate || '').startsWith(year)).length;
 }
 
 /** Zeichnet das Regal: Filter, Zähler, Gruppen, Abrisskarte und Marken. */
 function renderRegal() {
   renderFilters();
+  renderBackupNote();
   const year = new Date().getFullYear();
   $('yearLabel').textContent = `Lesejahr ${year}`;
   $('readYearHint').textContent = `gelesen ${year}`;
   const count = readThisYear();
+  const goal = Stats.goalStatus(count, (state.settings.goals || {})[year], Progress.today());
+  $('readGoal').hidden = !goal;
+  if (goal) {
+    $('readGoal').textContent = `/ ${goal.goal}`;
+    $('readYearHint').textContent = `gelesen ${year} · Ziel ${goal.goal}`;
+  }
   const counter = $('readCount');
   if (counter.textContent !== String(count)) {
     if (counter.dataset.ready) Porto.countTo(counter, count, 400);
@@ -1080,10 +1136,51 @@ function renderDetail(id) {
     row.append(up, down);
     actions.appendChild(row);
   }
+  if (isDone(book.status)) actions.appendChild(actionBtn('Nochmal lesen', 'reread'));
   const row = el('div', 'row2');
   row.append(actionBtn('Bearbeiten', 'edit'), actionBtn('Löschen', 'delete', 'btn-danger'));
   actions.appendChild(row);
   view.appendChild(actions);
+
+  // Zitate
+  const qs = el('section', 'detail-section');
+  qs.appendChild(el('h2', 'detail-head', (entry.quotes || []).length ? `Zitate · ${entry.quotes.length}` : 'Zitate'));
+  if ((entry.quotes || []).length) {
+    const ul = el('ul', 'quotes');
+    for (const q of entry.quotes) {
+      const li = el('li');
+      const bq = el('blockquote');
+      bq.appendChild(el('p', null, q.text));
+      if (q.page) bq.appendChild(el('cite', null, `S. ${q.page}`));
+      const del = el('button', 'iconbtn');
+      del.type = 'button';
+      del.dataset.action = 'quote-delete';
+      del.dataset.quote = q.id;
+      del.setAttribute('aria-label', 'Zitat löschen');
+      del.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      li.append(bq, del);
+      ul.appendChild(li);
+    }
+    qs.appendChild(ul);
+  }
+  qs.appendChild(actionBtn('Zitat hinzufügen', 'quote-add'));
+  view.appendChild(qs);
+
+  // Frühere Durchgänge (neueste zuerst)
+  if ((entry.pastReads || []).length) {
+    const box = el('section', 'detail-section');
+    box.appendChild(el('h2', 'detail-head', entry.pastReads.length === 1 ? 'Früherer Durchgang' : `Frühere Durchgänge · ${entry.pastReads.length}`));
+    const ul = el('ul', 'rounds');
+    entry.pastReads.slice().reverse().forEach((r) => {
+      const li = el('li');
+      const span = [r.progress.startDate, r.progress.endDate].filter(Boolean).map(formatDate).join(' bis ');
+      li.appendChild(el('span', null, [STATUSES[r.status], span].filter(Boolean).join(' · ')));
+      if (r.finalRating) li.appendChild(starsElement(r.finalRating, 'Bewertung'));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    view.appendChild(box);
+  }
 
   // Weitere Angaben: Status, Format, Score, Sterne, Tags, Notizen
   const info = el('div', 'detail-info');
@@ -1117,7 +1214,17 @@ function statBooks() {
     status: b.status,
     progress: b.entry.progress,
     genres: List.genresOf(b),
+    quotes: (b.entry.quotes || []).length,
   }));
+}
+
+/** Für die Statistik: jeder Durchgang zählt einzeln (auch frühere, siehe "Nochmal lesen"). */
+function statRounds() {
+  return statBooks().flatMap((b) => {
+    const entry = state.entries.find((e) => e.id === b.id);
+    const past = (entry && entry.pastReads) || [];
+    return [b].concat(past.map((r, i) => Object.assign({}, b, { id: `${b.id}#${i + 1}`, status: r.status, progress: r.progress })));
+  });
 }
 
 // Mappenfarben: Hintergrund und Schrift darauf
@@ -1166,7 +1273,7 @@ function renderAlbum() {
     }
     const front = el('span', 'folder-front');
     front.appendChild(el('b', null, f.title));
-    const kind = f.kind === 'year' ? 'Lesejahr' : f.kind === 'genre' ? 'Tag/Genre' : 'Noch zu lesen';
+    const kind = { year: 'Lesejahr', genre: 'Tag/Genre', wish: 'Noch zu lesen', quotes: 'Mit Zitaten' }[f.kind] || '';
     const sub = el('span');
     sub.append(kind, el('br'), markenText(f.ids.length));
     front.appendChild(sub);
@@ -1225,7 +1332,7 @@ let statBarsData = [];
 function renderStats() {
   const today = Progress.today();
   const year = Number(today.slice(0, 4));
-  const books = statBooks();
+  const books = statRounds();
   const byDay = Stats.pagesByDay(books);
   const p = Stats.period(byDay, statPeriod, today);
 
@@ -1268,6 +1375,19 @@ function renderStats() {
   showBarTip(current);
   $('barAxis').replaceChildren(...p.axis.map((a) => el('span', null, a)));
 
+  // Leerer Zeitraum: erklären und (beim aktuellen Buch) direkt zum Eintragen anbieten
+  const emptyBox = $('statEmpty');
+  emptyBox.hidden = p.total > 0;
+  if (!p.total) {
+    const span = { week: 'dieser Woche', month: 'diesem Monat', year: 'diesem Jahr' }[statPeriod];
+    $('statEmptyText').textContent = `Noch keine Seiten in ${span}. Trag beim Lesen deinen Stand ein, dann wächst hier dein Diagramm.`;
+    const reading = allBooks().filter((b) => b.status === 'reading')
+      .sort((a, b) => (Progress.lastReadAt(b.entry.progress) || '').localeCompare(Progress.lastReadAt(a.entry.progress) || ''))[0];
+    const btn = $('statProgressBtn');
+    btn.hidden = !reading;
+    if (reading) btn.dataset.id = reading.id;
+  }
+
   // Lesetempo übers Jahr
   const t = Stats.tempo(byDay, today);
   const spark = $('spark');
@@ -1294,6 +1414,15 @@ function renderStats() {
     thick ? `${thick.pages.toLocaleString('de-DE')} Seiten` : `Noch kein Buch mit Seitenzahl in ${year} gelesen.`,
     String(year)));
   const read = Stats.readIn(books, year);
+  const goal = Stats.goalStatus(read.length, (state.settings.goals || {})[year], today);
+  if (goal) {
+    const plan = goal.done ? `Geschafft! ${goal.read - goal.goal > 0 ? `${goal.read - goal.goal} mehr als geplant.` : 'Ziel erreicht.'}`
+      : goal.diff >= 0 ? `Im Plan${goal.diff ? `, ${goal.diff} ${goal.diff === 1 ? 'Buch' : 'Bücher'} voraus` : ''} · noch ${goal.left} bis Silvester`
+        : `${-goal.diff} ${goal.diff === -1 ? 'Buch' : 'Bücher'} hinter dem Plan · noch ${goal.left} bis Silvester`;
+    tickets.appendChild(statTicket('Jahresziel', `${goal.read} von ${goal.goal}`, plan, String(year)));
+  } else {
+    tickets.appendChild(statTicket('Jahresziel', 'noch keins', 'In den Einstellungen unter „Lesejahr“ festlegen.', String(year)));
+  }
   const pagesRead = Object.entries(byDay).filter(([d]) => d.startsWith(String(year))).reduce((sum, [, n]) => sum + n, 0);
   tickets.appendChild(statTicket('Gelesen',
     read.length === 1 ? '1 Buch' : `${read.length} Bücher`,
@@ -1588,6 +1717,7 @@ function paintOwnership() {
 /** Öffnet den Dialog – leer für ein neues Buch oder befüllt zum Bearbeiten. */
 function openDialog(book = null) {
   editingId = book ? book.id : null;
+  hideDupNote();
   const entry = book ? book.entry : null;
   const work = book ? book.work : null;
   const ownership = entry ? (entry.ownership || '') : 'none';
@@ -1699,12 +1829,47 @@ function submitForm(event) {
     return;
   }
 
+  // Neues Buch, das schon im Regal steht? Erst fragen (einmal "Trotzdem speichern" genügt)
+  if (!editingId && !dupConfirmed) {
+    const dup = List.findDuplicate(allBooks(), {
+      isbns: [data.isbn.isbn13, data.isbn.isbn10, data.ebookIsbn.isbn13, data.ebookIsbn.isbn10],
+      title: data.title,
+      authors: data.authors,
+    });
+    if (dup) {
+      dupBookId = dup.id;
+      $('dupText').textContent = `„${dup.title}" steht schon im Regal (${STATUSES[dup.status] || dup.status}).`;
+      $('dupNote').hidden = false;
+      $('dupNote').scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
+
   if (editingId) updateBook(editingId, data);
   else addBook(data);
 
   closeDialog();
   render();
 }
+
+let dupConfirmed = false;  // "Trotzdem speichern" wurde getippt
+let dupBookId = null;      // gefundenes Buch für "Öffnen"
+function hideDupNote() {
+  dupConfirmed = false;
+  dupBookId = null;
+  $('dupNote').hidden = true;
+}
+$('dupSaveBtn').addEventListener('click', () => {
+  dupConfirmed = true;
+  $('dupNote').hidden = true;
+  els.form.requestSubmit();
+});
+$('dupOpenBtn').addEventListener('click', () => {
+  const id = dupBookId;
+  closeDialog();
+  if (id) go(`#buch/${encodeURIComponent(id)}`);
+});
+els.title.addEventListener('input', () => { if (!$('dupNote').hidden) hideDupNote(); });
 
 /** Liste "Herkunft der Angaben": je Feld manuell oder Quelle mit Abrufdatum. */
 function paintProvenance(entry, work, edition) {
@@ -2166,9 +2331,11 @@ els.enrichDialog.addEventListener('close', () => { enrichRun++; });
    Kurze Meldung (Toast)
    ==================================================================== */
 
-function showToast(text, withUndo = false) {
+/** Kurze Meldung; mit `undo` (Funktion) erscheint "Rückgängig". */
+function showToast(text, undo = null) {
   els.toastText.textContent = text;
-  els.toastUndo.hidden = !withUndo;
+  undoAction = typeof undo === 'function' ? undo : null;
+  els.toastUndo.hidden = !undoAction;
   els.toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, 6000);
@@ -2177,7 +2344,9 @@ function showToast(text, withUndo = false) {
 function hideToast() {
   els.toast.hidden = true;
   lastDeleted = null;
+  undoAction = null;
 }
+let undoAction = null;
 
 /* ====================================================================
    Ereignisse (Klicks, Eingaben)
@@ -2213,7 +2382,7 @@ els.isbn.addEventListener('blur', () => {
 els.isbn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); startEnrichment(); }
 });
-els.toastUndo.addEventListener('click', undoDelete);
+els.toastUndo.addEventListener('click', () => { if (undoAction) undoAction(); });
 
 // Klick auf den abgedunkelten Hintergrund schließt den Dialog
 els.dialog.addEventListener('click', (e) => {
@@ -2295,6 +2464,9 @@ function runBookAction(action, id, delta) {
   if (action === 'edit') openDialog(book);
   if (action === 'progress') openProgress(book);
   if (action === 'stamp') stampAsRead(book);
+  if (action === 'reread') rereadBook(book);
+  if (action === 'quote-add') openQuote(book);
+  if (action === 'quote-delete') deleteQuote(book, delta);
   if (action === 'move') {
     if (List.moveInQueue(state.entries, id, Number(delta))) {
       saveState();
@@ -2309,6 +2481,23 @@ function runBookAction(action, id, delta) {
   }
 }
 
+/** "Nochmal lesen": bisherigen Durchgang ablegen, neu beginnen (mit Rückgängig). */
+function rereadBook(book) {
+  const entry = book.entry;
+  const before = JSON.parse(JSON.stringify(entry));
+  if (!Model.startReread(entry, Progress.today())) return;
+  Model.setSource(entry, 'status', 'manual');
+  saveState();
+  render();
+  showToast(`„${book.title}": neuer Durchgang begonnen`, () => {
+    const i = state.entries.findIndex((e) => e.id === before.id);
+    if (i !== -1) state.entries[i] = before;
+    saveState();
+    hideToast();
+    render();
+  });
+}
+
 /** "Als gelesen stempeln": Status Gelesen, 100 %, Enddatum heute; der Stempel schlägt auf. */
 function stampAsRead(book) {
   const entry = book.entry;
@@ -2321,9 +2510,16 @@ function stampAsRead(book) {
 }
 
 // Regal: Antippen einer Marke oder der Abrisskarte öffnet die Detailseite, Knöpfe führen ihre Aktion aus
+els.list.addEventListener('submit', (e) => {
+  const form = e.target.closest('.quick-progress');
+  if (!form) return;
+  e.preventDefault();
+  quickProgress(form);
+});
 els.list.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
   if (btn) { runBookAction(btn.dataset.action, btn.dataset.id); return; }
+  if (e.target.closest('.quick-progress')) return; // Tippen ins Eingabefeld öffnet nicht die Detailseite
   const target = e.target.closest('[data-open]');
   if (target) runBookAction('open', target.dataset.open);
 });
@@ -2331,8 +2527,48 @@ els.list.addEventListener('click', (e) => {
 // Detailseite: alle Knöpfe über data-action
 $('viewDetail').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
-  if (btn && !btn.disabled) runBookAction(btn.dataset.action, $('viewDetail').dataset.id, btn.dataset.delta);
+  if (btn && !btn.disabled) runBookAction(btn.dataset.action, $('viewDetail').dataset.id, btn.dataset.delta || btn.dataset.quote);
 });
+
+/* ---------- Zitate (Detailseite) ---------- */
+let quoteId = null; // Eintrag im Zitat-Dialog
+function openQuote(book) {
+  quoteId = book.id;
+  $('quoteBook').textContent = book.title;
+  $('qText').value = '';
+  $('qPage').value = book.entry.progress.page != null ? String(book.entry.progress.page) : '';
+  $('quoteError').textContent = '';
+  $('quoteDialog').showModal();
+  $('qText').focus();
+}
+$('quoteForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const entry = state.entries.find((x) => x.id === quoteId);
+  if (!entry) return;
+  if (!Model.addQuote(entry, { text: $('qText').value, page: $('qPage').value }, new Date().toISOString())) {
+    $('quoteError').textContent = 'Bitte ein Zitat eintragen.';
+    $('qText').focus();
+    return;
+  }
+  saveState();
+  $('quoteDialog').close();
+  render();
+});
+$('quoteCancelBtn').addEventListener('click', () => $('quoteDialog').close());
+$('quoteDialog').addEventListener('click', (e) => { if (e.target === $('quoteDialog')) $('quoteDialog').close(); });
+function deleteQuote(book, id) {
+  const removed = Model.removeQuote(book.entry, id);
+  if (!removed) return;
+  saveState();
+  render();
+  showToast('Zitat gelöscht', () => {
+    const entry = state.entries.find((x) => x.id === book.id);
+    if (entry) entry.quotes.splice(removed.index, 0, removed.quote);
+    saveState();
+    hideToast();
+    render();
+  });
+}
 
 // Leiste unten: Bereiche
 $('pillbar').addEventListener('click', (e) => {
@@ -2369,6 +2605,7 @@ function barAt(e) {
   const node = document.elementFromPoint(e.clientX, e.clientY);
   return node && node.closest && node.closest('#bars i');
 }
+$('statProgressBtn').addEventListener('click', (e) => runBookAction('progress', e.currentTarget.dataset.id));
 $('bars').addEventListener('pointerdown', (e) => { const n = barAt(e); if (n) showBarTip(Number(n.dataset.k)); });
 $('bars').addEventListener('pointermove', (e) => { const n = barAt(e); if (n) showBarTip(Number(n.dataset.k)); });
 
@@ -2536,6 +2773,9 @@ $('settingsBtn').addEventListener('click', () => {
   $('sourceChecks').querySelectorAll('input').forEach((cb) => { cb.checked = state.settings.sources[cb.value] !== false; });
   $('googleKey').value = state.settings.googleApiKey || '';
   $('autoEnrich').checked = Boolean(state.settings.autoEnrichOnIsbn);
+  const goalYear = String(new Date().getFullYear());
+  $('goalLabel').textContent = `Jahresziel ${goalYear} (Bücher)`;
+  $('goalInput').value = (state.settings.goals || {})[goalYear] || '';
   showAppVersion();
   showBackupStatus();
   els.settingsDialog.showModal();
@@ -2560,6 +2800,11 @@ els.settingsForm.addEventListener('submit', (e) => {
   $('sourceChecks').querySelectorAll('input').forEach((cb) => { state.settings.sources[cb.value] = cb.checked; });
   state.settings.googleApiKey = $('googleKey').value.trim();
   state.settings.autoEnrichOnIsbn = $('autoEnrich').checked;
+  const goalYear = String(new Date().getFullYear());
+  const goalValue = Math.round(Number($('goalInput').value));
+  state.settings.goals = Object.assign({}, state.settings.goals);
+  if (goalValue > 0) state.settings.goals[goalYear] = Math.min(goalValue, 999);
+  else delete state.settings.goals[goalYear];
   saveState();
   els.settingsDialog.close();
   render();
@@ -2592,7 +2837,12 @@ function blobToDataUrl(blob) {
 
 const fileDate = () => Progress.today();
 
-$('exportJsonBtn').addEventListener('click', async () => {
+/**
+ * Sicherung als JSON (mit Covern). Auf Touch-Geräten, die Dateien teilen können (iPhone),
+ * öffnet sich das Teilen-Menü: dort z. B. "In Dateien sichern" → iCloud Drive. Sonst Download.
+ * Gibt true zurück, wenn gesichert wurde (Abbrechen im Teilen-Menü zählt nicht).
+ */
+async function exportBackup() {
   let covers = {};
   try {
     const blobs = await Covers.all();
@@ -2601,10 +2851,57 @@ $('exportJsonBtn').addEventListener('click', async () => {
     console.error('Cover konnten nicht exportiert werden:', err);
     covers = {};
   }
-  const data = Transfer.exportJson(state, covers);
-  download(`buecher-${fileDate()}.json`, JSON.stringify(data, null, 1), 'application/json');
+  const text = JSON.stringify(Transfer.exportJson(state, covers), null, 1);
+  const filename = `buecher-${fileDate()}.json`;
+  let done = false;
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && typeof File === 'function') {
+    const file = new File([text], filename, { type: 'application/json' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Meine Bücher (Sicherung)' });
+        done = true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false; // im Teilen-Menü abgebrochen
+        console.warn('Teilen nicht möglich, lade stattdessen herunter:', err);
+      }
+    }
+  }
+  if (!done) download(filename, text, 'application/json');
   try { localStorage.setItem(LAST_EXPORT_KEY, new Date().toISOString()); } catch (err) { /* egal */ }
   showBackupStatus();
+  renderBackupNote();
+  return true;
+}
+
+$('exportJsonBtn').addEventListener('click', () => { exportBackup(); });
+
+/* ---------- Erinnerung an die Sicherung (Regal), Regeln in js/backup.js ---------- */
+
+function readKey(key) {
+  try { return localStorage.getItem(key); } catch (err) { return null; }
+}
+
+function renderBackupNote() {
+  const last = readKey(LAST_EXPORT_KEY);
+  const lastDay = last && !Number.isNaN(Date.parse(last)) ? Progress.today(new Date(last)) : null;
+  const r = Backup.reminder({
+    lastExportDay: lastDay,
+    snoozeUntil: readKey(Backup.KEYS.snooze),
+    bookCount: state.entries.length,
+    today: Progress.today(),
+  });
+  $('backupNote').hidden = !r;
+  if (!r) return;
+  $('backupNoteText').textContent = r.kind === 'never'
+    ? 'Noch keine Sicherung. Deine Bücher liegen nur auf diesem Gerät.'
+    : `Letzte Sicherung vor ${r.days} Tagen.`;
+}
+
+$('backupNowBtn').addEventListener('click', () => { exportBackup(); });
+$('backupLaterBtn').addEventListener('click', () => {
+  try { localStorage.setItem(Backup.KEYS.snooze, Backup.snoozeUntil(Progress.today())); } catch (err) { /* egal */ }
+  renderBackupNote();
 });
 
 $('exportCsvBtn').addEventListener('click', () => {

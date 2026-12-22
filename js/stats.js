@@ -145,6 +145,21 @@
       .sort((a, b) => b.pages - a.pages)[0] || null;
   }
 
+  /**
+   * Jahresziel: Wie weit bin ich, und liege ich im Plan?
+   * `expected` = Bücher, die bis heute anteilig fällig wären (abgerundet).
+   * Ergebnis: null ohne Ziel, sonst { goal, read, left, expected, diff, done }.
+   */
+  function goalStatus(read, goal, today) {
+    const g = Math.round(Number(goal));
+    if (!(g > 0)) return null;
+    const y = Number(today.slice(0, 4));
+    const dayOfYear = Math.round((parse(today) - Date.UTC(y, 0, 1)) / DAY) + 1;
+    const daysInYear = Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / DAY);
+    const expected = Math.floor((g * dayOfYear) / daysInYear);
+    return { goal: g, read, left: Math.max(0, g - read), expected, diff: read - expected, done: read >= g };
+  }
+
   /* ---------- Album: Mappen ---------- */
 
   const FOLDER_COLORS = ['accent', 'himmel', 'senf', 'rose'];
@@ -156,7 +171,8 @@
   /**
    * Mappen fürs Album: je Lesejahr (Tannengrün), je Tag/Genre (Farben im Wechsel),
    * eine für die Wunschliste. Mappen mit weniger als zwei Büchern entfallen.
-   * Ergebnis: [{ key, kind: 'year'|'genre'|'wish', title, color, ids }]
+   * Dazu eine Mappe "Zitate" für alle Bücher mit mindestens einem Zitat (`quotes` = Anzahl).
+   * Ergebnis: [{ key, kind: 'year'|'genre'|'wish'|'quotes', title, color, ids }]
    */
   function folders(books) {
     const years = new Map();
@@ -188,8 +204,12 @@
       .sort((a, b) => b[1].ids.length - a[1].ids.length || a[1].title.localeCompare(b[1].title, 'de'));
     tagged.forEach(([k, g], i) => out.push({ key: 'genre:' + k, kind: 'genre', title: g.title, color: FOLDER_COLORS[i % FOLDER_COLORS.length], ids: g.ids }));
     if (wish.length) out.push({ key: 'wish', kind: 'wish', title: 'Wunschliste', color: FOLDER_COLORS[tagged.length % FOLDER_COLORS.length], ids: wish });
-    return out.filter((f) => f.ids.length >= 2);
+    const result = out.filter((f) => f.ids.length >= 2);
+    // Zitate: schon ab einem Buch mit Zitaten eine eigene Mappe
+    const quoted = books.filter((b) => b.quotes > 0).map((b) => b.id);
+    if (quoted.length) result.push({ key: 'quotes', kind: 'quotes', title: 'Zitate', color: 'rose', ids: quoted });
+    return result;
   }
 
-  return { MONTHS, MONTHS_LONG, addDays, pagesByDay, period, tempo, longestStreak, readIn, thickest, folders };
+  return { MONTHS, MONTHS_LONG, addDays, pagesByDay, period, tempo, longestStreak, readIn, thickest, goalStatus, folders };
 });

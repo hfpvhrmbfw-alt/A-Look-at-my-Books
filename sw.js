@@ -3,7 +3,8 @@
   - Beim Installieren werden alle App-Dateien (APP_FILES) in einen Cache gelegt,
     dessen Name die Versionsnummer enthält (z. B. "buecher-tracker-app-v1").
   - Die App wird danach immer aus diesem Cache geladen, auch ohne Internet.
-  - Schriften von Google Fonts werden beim ersten Laden mitgespeichert (eigener Cache).
+  - Die Schriften liegen in fonts/ und gehören zu den App-Dateien (früher Google Fonts mit eigenem
+    Cache "buecher-tracker-fonts"; der wird beim Aktivieren wie jeder alte Cache gelöscht).
   - Abfragen an die Buchquellen (DNB, Open Library, Google Books) gehen am Cache vorbei.
 
   Update ausrollen: Dateien ändern, VERSION um eins erhöhen, hochladen.
@@ -15,11 +16,9 @@
   Alle Cache-Namen beginnen mit "buecher-tracker-", weil sich alle GitHub-Pages-Seiten
   eines Kontos (NAME.github.io) denselben Speicher teilen. Aufgeräumt werden nur eigene Caches.
 */
-const VERSION = 12;
+const VERSION = 13;
 const PREFIX = 'buecher-tracker-';
 const APP_CACHE = `${PREFIX}app-v${VERSION}`;
-const FONT_CACHE = `${PREFIX}fonts`;
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 // Pfade relativ zum Ordner von sw.js, damit es auch unter /REPONAME/ funktioniert
 const APP_FILES = [
@@ -30,6 +29,22 @@ const APP_FILES = [
   'css/components.css',
   'css/porto-formen.css',
   'css/porto-seiten.css',
+  'css/fonts.css',
+  'fonts/ibm-plex-mono-400-cyrillic.woff2',
+  'fonts/ibm-plex-mono-500-cyrillic.woff2',
+  'fonts/ibm-plex-mono-600-cyrillic.woff2',
+  'fonts/ibm-plex-sans-var-cyrillic.woff2',
+  'fonts/source-serif-4-var-cyrillic.woff2',
+  'fonts/ibm-plex-mono-400-latin-ext.woff2',
+  'fonts/ibm-plex-mono-400-latin.woff2',
+  'fonts/ibm-plex-mono-500-latin-ext.woff2',
+  'fonts/ibm-plex-mono-500-latin.woff2',
+  'fonts/ibm-plex-mono-600-latin-ext.woff2',
+  'fonts/ibm-plex-mono-600-latin.woff2',
+  'fonts/ibm-plex-sans-var-latin-ext.woff2',
+  'fonts/ibm-plex-sans-var-latin.woff2',
+  'fonts/source-serif-4-var-latin-ext.woff2',
+  'fonts/source-serif-4-var-latin.woff2',
   'js/theme.js',
   'js/porto.js',
   'js/isbn.js',
@@ -42,22 +57,24 @@ const APP_FILES = [
   'js/enrich.js',
   'js/covers.js',
   'js/transfer.js',
+  'js/backup.js',
   'js/app.js',
   'js/mobile.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon-180.png',
+  'icons/icon.svg',
 ];
 
 /** Gehört der Cache-Name zur App, ist aber nicht mehr aktuell? */
 function isStaleCache(name) {
-  return name.startsWith(PREFIX) && name !== APP_CACHE && name !== FONT_CACHE;
+  return name.startsWith(PREFIX) && name !== APP_CACHE;
 }
 
 if (typeof module === 'object' && module.exports) {
   // Für die Tests (Node): nur die Angaben, keine Ereignisse
-  module.exports = { VERSION, PREFIX, APP_CACHE, FONT_CACHE, APP_FILES, isStaleCache };
+  module.exports = { VERSION, PREFIX, APP_CACHE, APP_FILES, isStaleCache };
 } else {
   self.addEventListener('install', (event) => {
     // cache: 'reload' umgeht den HTTP-Cache, damit wirklich die neuen Dateien geladen werden
@@ -82,16 +99,6 @@ if (typeof module === 'object' && module.exports) {
     const req = event.request;
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
-
-    if (FONT_HOSTS.includes(url.hostname)) {
-      // Schriften: aus dem Cache, sonst laden und merken
-      event.respondWith(caches.open(FONT_CACHE).then((cache) => cache.match(req).then((hit) =>
-        hit || fetch(req).then((res) => {
-          if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
-          return res;
-        }))));
-      return;
-    }
 
     // Nur eigene Dateien innerhalb des App-Ordners; alles andere (Buchquellen, Cover) normal laden
     if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;

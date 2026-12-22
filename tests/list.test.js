@@ -109,3 +109,15 @@ test('Hoch/Runter tauscht mit dem Nachbarn und bleibt an den Rändern stehen', (
   List.moveInQueue(es, 'a', 1);
   assert.deepEqual(List.normalizeQueue(es).map((e) => e.id), ['c', 'a', 'b']);
 });
+
+test('doppelte Bücher: gleiche ISBN oder gleicher Titel mit gleicher Autor:in', () => {
+  const a = book('Der Schatz im Silbersee', 'backlog', 'print', { authors: ['Karl May'], isbn13: '9783780200064' });
+  const b = book('Stoner', 'read', 'ebook', { authors: ['John Williams'] });
+  const shelf = [a, b];
+  assert.equal(List.findDuplicate(shelf, { isbns: ['978-3-7802-0006-4'], title: 'Anderer Titel' }), a);
+  assert.equal(List.findDuplicate(shelf, { title: 'der schatz im silbersee!', authors: ['Karl May'] }), a);
+  assert.equal(List.findDuplicate(shelf, { title: 'Stoner', authors: [] }), b);
+  assert.equal(List.findDuplicate(shelf, { title: 'Stoner', authors: ['Jemand Anderes'] }), null);
+  assert.equal(List.findDuplicate(shelf, { title: 'Winnetou I', authors: ['Karl May'] }), null);
+  assert.equal(List.findDuplicate(shelf, { title: '', isbns: [] }), null);
+});

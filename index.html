@@ -15,11 +15,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Bücher">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23E8451C'/><text x='50' y='76' font-family='Georgia,serif' font-weight='700' font-size='72' text-anchor='middle' fill='%23111111'>B</text></svg>">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <!-- Stil Porto: Tokens (Farben, Schriften, Formen) und Bausteine. Die Schriften (Source Serif 4,
-       IBM Plex Sans, IBM Plex Mono) lädt tokens-porto.css von Google Fonts; ohne Internet greifen Georgia und die Systemschrift. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+       IBM Plex Sans, IBM Plex Mono) liegen im Ordner fonts/ und kommen über css/fonts.css,
+       das tokens-porto.css einbindet. Kein Aufruf bei Google Fonts. -->
   <link rel="stylesheet" href="css/tokens-porto.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/porto-formen.css">
@@ -31,7 +30,7 @@
   <!--
     Bücher-Tracker mit Leseliste
     ============================
-    Ohne Build: einfach im Browser öffnen. Einzige externe Quelle sind die Schriften (Google Fonts).
+    Ohne Build: einfach im Browser öffnen. Keine externen Quellen außer der Metadaten-Suche.
     - Daten werden im Browser per localStorage gespeichert (nur auf diesem Gerät/Browser).
     - Datenmodell: Werk, Ausgabe, Leseeintrag (js/model.js); ISBN-Logik in js/isbn.js.
       Die reinen Logik-Dateien sind mit "npm test" (node --test) getestet.
@@ -104,6 +103,8 @@
 
     /* ---------- Regal ---------- */
     .p-top .bigstat { color: var(--ink); }
+    /* Jahresziel neben der Zahl: "2 / 24" */
+    .goal-of { font-family: var(--font-title); font-weight: 700; font-size: 22px; color: var(--muted); margin-left: 4px; }
     .views { max-width: 520px; }
     .views [role="tab"] { min-height: 40px; padding: 0 6px; white-space: nowrap; }
     .views [role="tab"][aria-selected="true"] { color: var(--ink); }
@@ -172,6 +173,15 @@
     .now-text .book-author { font-size: .95rem; }
     .now-foot { grid-column: 1 / -1; display: flex; align-items: end; gap: 12px; margin-top: 12px; }
     .now-foot .progress { flex: 1; min-width: 0; }
+    /* Schnell eintragen auf der Abrisskarte: Seite/Prozent, Eintragen, "…" für den Dialog */
+    .now-foot:has(.quick-progress) { flex-direction: column; align-items: stretch; }
+    .quick-progress { display: flex; align-items: center; gap: 8px; }
+    .quick-progress input { width: 96px; min-width: 0; flex: 0 1 96px; font: 16px var(--font-body); padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); color: var(--ink); -webkit-appearance: none; appearance: none; }
+    .quick-progress input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+    .quick-progress .btn { flex: 0 0 auto; }
+    .quick-progress input::-webkit-inner-spin-button, .quick-progress input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .quick-progress input[type=number] { -moz-appearance: textfield; }
+    .quick-progress .quick-more { margin-left: auto; }
     .now-foot .btn-primary { min-height: 46px; padding: 10px 16px; }
     .ticket .ticket-stub { font-size: 11px; }
     .ticket .progress-bar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
@@ -195,6 +205,19 @@
     .detail-notes { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border-radius: var(--r-card); padding: 14px 16px; margin: 0; }
     .detail-notes::before { content: "Notizen"; display: block; font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
     .detail-added { text-align: center; color: var(--muted); font-size: 11px; }
+    /* Abschnitte der Detailseite: frühere Durchgänge, Zitate */
+    .detail-section { margin: 22px 0 0; }
+    .detail-head { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+    .rounds { list-style: none; margin: 0; padding: 0; }
+    .rounds li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .rounds li:last-child { border-bottom: 0; }
+    .quotes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+    .quotes li { display: flex; gap: 8px; align-items: start; background: var(--surface); border-radius: var(--r-card); padding: 14px 8px 14px 16px; }
+    .quotes blockquote { flex: 1; margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--accent); }
+    .quotes blockquote p { margin: 0; font: 600 1.05rem/1.4 var(--font-title); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .quotes cite { display: block; margin-top: 6px; font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--muted); font-style: normal; }
+    .quotes .iconbtn { flex: none; }
+    .detail-section > .btn { width: 100%; }
     .p-actions .btn { width: 100%; min-height: 48px; font-size: 14px; }
     .p-actions .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .ticket .ticket-main .bar { display: block; }
@@ -232,6 +255,8 @@
     .spark { overflow: visible; }
     .spark path { vector-effect: non-scaling-stroke; }
     .stat-empty { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+    .stat-empty-box { margin: 4px 0 8px; }
+    .stat-empty-box .btn { margin-top: 10px; }
     .app-dock { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0; z-index: 15; }
     .pillbar .icon { width: 20px; height: 20px; }
     .fab .icon { width: 26px; height: 26px; stroke-width: 2.2; }
@@ -432,6 +457,14 @@
 
     /* Metadaten-Vorschläge */
     .enrich-errors { margin: 0 0 8px; padding-left: 18px; color: var(--err); font-size: 0.85rem; }
+    /* Erinnerung an die Sicherung im Regal */
+    .backup-note, .dup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; }
+    .dup-note { margin: 0 0 12px; }
+    .backup-note > span:first-child, .dup-note > span:first-child { flex: 1 1 220px; }
+    .backup-note[hidden], .dup-note[hidden] { display: none; }
+    .backup-note-btns { display: flex; gap: 8px; }
+    .backup-note .btn, .dup-note .btn { min-height: 40px; }
+    @media (pointer: coarse) { .backup-note .btn, .dup-note .btn { min-height: 44px; } }
     /* Hinweis als kleine Abrisskarte (.note aus porto-formen.css) */
     .enrich-note { background: var(--accent-tint); font-size: 0.9rem; margin: 0 0 12px; }
     .edition-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -579,6 +612,8 @@
       .check, .check-line { min-height: 44px; }
       .toast button { min-height: 44px; padding: 12px 8px; }
       .btn-link { min-height: 44px; }
+      /* Pillen-Umschalter (Leseliste/Archiv/Alle, Woche/Monat/Jahr) und Leiste unten */
+      .pillseg button, .views [role="tab"], .app-dock .pillbar button, .quick-progress input { min-height: 44px; }
     }
     @media (hover: none) {
       /* Rückmeldung beim Antippen statt "hängenbleibendem" Hover */
@@ -626,7 +661,8 @@
         <button type="button" class="iconbtn" id="searchBtn" aria-label="Suchen" aria-expanded="false" aria-controls="toolbar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         <!-- Design-Schalter: System → Hell → Dunkel; die aktuelle Wahl steht im aria-label -->
         <button type="button" class="iconbtn" id="themeBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" class="icon-fill"/></svg><span class="visually-hidden" id="themeLabel">System</span></button>
-        <button type="button" class="iconbtn" id="settingsBtn" aria-label="Einstellungen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M18 6l-1.8 1.8M7.8 16.2L6 18"/></svg></button>
+        <!-- Zahnrad mit Zähnen (eigenes Symbol der App; das Porto-Zahnrad sieht neben dem Hell/Dunkel-Knopf wie eine Sonne aus) -->
+        <button type="button" class="iconbtn" id="settingsBtn" aria-label="Einstellungen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.69 9.93 L21.02 10.17 L21.02 13.83 L18.69 14.07 L18.19 15.27 L19.67 17.08 L17.08 19.67 L15.27 18.19 L14.07 18.69 L13.83 21.02 L10.17 21.02 L9.93 18.69 L8.73 18.19 L6.92 19.67 L4.33 17.08 L5.81 15.27 L5.31 14.07 L2.98 13.83 L2.98 10.17 L5.31 9.93 L5.81 8.73 L4.33 6.92 L6.92 4.33 L8.73 5.81 L9.93 5.31 L10.17 2.98 L13.83 2.98 L14.07 5.31 L15.27 5.81 L17.08 4.33 L19.67 6.92 L18.19 8.73Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </span>
     </div>
   </header>
@@ -637,7 +673,16 @@
   <main class="view" id="viewRegal">
     <div class="p-top">
       <h1 class="p-title">Regal</h1>
-      <div class="n"><div class="p-hint" id="readYearHint">gelesen</div><b class="bigstat" id="readCount">0</b></div>
+      <div class="n"><div class="p-hint" id="readYearHint">gelesen</div><b class="bigstat" id="readCount">0</b><span class="goal-of" id="readGoal" hidden></span></div>
+    </div>
+
+    <!-- Erinnerung an die Sicherung (Logik in js/backup.js): erscheint nach 30 Tagen ohne Export -->
+    <div class="note backup-note" id="backupNote" role="status" hidden>
+      <span id="backupNoteText"></span>
+      <span class="backup-note-btns">
+        <button type="button" class="btn btn-primary" id="backupNowBtn">Jetzt sichern</button>
+        <button type="button" class="btn" id="backupLaterBtn">Später</button>
+      </span>
     </div>
 
     <!-- Ansicht: offene Bücher (Leseliste), Archiv (Gelesen/Abgebrochen) oder alle -->
@@ -717,6 +762,11 @@
     <div class="statrow"><div><div class="p-hint" id="periodLabel">gelesene Seiten</div><b class="bigstat" id="pagesTotal">0</b></div><span class="tipv" id="barTip" aria-live="polite"></span></div>
     <div class="hairbars" id="bars" role="img" style="--hair-h:110px"></div>
     <div class="axis" id="barAxis"></div>
+    <!-- Leerer Zeitraum: kurz erklären, woher die Zahlen kommen -->
+    <div class="stat-empty-box" id="statEmpty" hidden>
+      <p class="stat-empty" id="statEmptyText"></p>
+      <button type="button" class="btn btn-primary" id="statProgressBtn" data-action="progress" hidden>Fortschritt eintragen</button>
+    </div>
     <div class="p-hint tempo-hint" id="tempoHint">Lesetempo, Seiten je Tag</div>
     <svg class="spark" id="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="axis" aria-hidden="true"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
@@ -858,6 +908,14 @@
 
       <p class="field-hint" id="formNote" role="status"></p>
       <p class="error" id="formError" role="alert"></p>
+      <!-- Steht das Buch schon im Regal? (List.findDuplicate) -->
+      <div class="note dup-note" id="dupNote" role="alert" hidden>
+        <span id="dupText"></span>
+        <span class="backup-note-btns">
+          <button type="button" class="btn" id="dupOpenBtn">Öffnen</button>
+          <button type="button" class="btn" id="dupSaveBtn">Trotzdem speichern</button>
+        </span>
+      </div>
 
       <div class="dialog-actions">
         <button type="button" class="btn" id="cancelBtn">Abbrechen</button>
@@ -932,6 +990,27 @@
     </form>
   </dialog>
 
+  <!-- Zitat hinzufügen (Detailseite) -->
+  <dialog id="quoteDialog" aria-labelledby="quoteTitle">
+    <form class="dialog-form" id="quoteForm" method="dialog" novalidate>
+      <h2 id="quoteTitle">Zitat hinzufügen</h2>
+      <p class="book-sub" id="quoteBook"></p>
+      <div class="field">
+        <label for="qText">Zitat</label>
+        <textarea id="qText" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label for="qPage">Seite (optional)</label>
+        <input id="qPage" type="text" inputmode="numeric" autocomplete="off">
+      </div>
+      <p class="error" id="quoteError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="quoteCancelBtn">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Einstellungen: Score-Gewichte (später auch Quellen, Import/Export) -->
   <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <form class="dialog-form" id="settingsForm" method="dialog" novalidate>
@@ -942,6 +1021,13 @@
         Fehlende Angaben zählen nicht mit, Gewicht 0 schaltet ein Kriterium ab.</p>
       <div class="weights" id="weightFields"></div>
       <button type="button" class="btn" id="resetWeightsBtn">Standard wiederherstellen</button>
+
+      <h3 class="settings-head">Lesejahr</h3>
+      <div class="field">
+        <label for="goalInput" id="goalLabel">Jahresziel (Bücher)</label>
+        <input id="goalInput" type="number" inputmode="numeric" min="1" max="999" placeholder="kein Ziel">
+      </div>
+      <p class="field-hint">Leer lassen, wenn du dir kein Ziel setzen willst. Das Ziel gilt nur für das laufende Jahr.</p>
 
       <h3 class="settings-head">Metadaten-Suche</h3>
       <div class="checks" id="sourceChecks">
@@ -1007,6 +1093,7 @@
   <script src="js/enrich.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/transfer.js"></script>
+  <script src="js/backup.js"></script>
   <script src="js/app.js"></script>
   <script src="js/mobile.js"></script>
 </body>

@@ -33,7 +33,7 @@ const v1Books = [
 
 test('Migration übernimmt alle Bücher mit Titel, Autor, Notizen und Datum', () => {
   const state = Model.migrateV1(v1Books, Isbn.parse);
-  assert.equal(state.version, 2);
+  assert.equal(state.version, Model.VERSION);
   assert.equal(state.entries.length, 3);
   assert.equal(state.works.length, 3);
   const [e1, e2, e3] = state.entries;
@@ -119,4 +119,57 @@ test('normalizeState ergänzt fehlende Felder und verwirft kaputte Einträge', (
   assert.deepEqual(state.editions[0].special.kinds, []);
   assert.equal(state.settings.weights.priority, 70);
   assert.equal(state.settings.weights.anticipation, 20);
+});
+
+test('Version 3: alte Einträge bekommen leere Durchgänge und Zitate, kaputte werden verworfen', () => {
+  const v2 = Model.migrateV1(v1Books, Isbn.parse);
+  for (const e of v2.entries) { delete e.pastReads; delete e.quotes; }
+  v2.entries[0].quotes = [{ text: 'Ein Satz', page: 12 }, { text: '   ' }, null];
+  v2.entries[1].pastReads = [{ status: 'read', finalRating: 4, progress: { endDate: '2025-05-01', log: [] } }, 'kaputt'];
+  const s = Model.normalizeState(JSON.parse(JSON.stringify(v2)));
+  assert.deepEqual(s.entries[2].pastReads, []);
+  assert.deepEqual(s.entries[2].quotes, []);
+  assert.equal(s.entries[0].quotes.length, 1);
+  assert.equal(s.entries[0].quotes[0].page, '12');
+  assert.ok(s.entries[0].quotes[0].id);
+  assert.equal(s.entries[1].pastReads.length, 1);
+  assert.equal(s.entries[1].pastReads[0].progress.endDate, '2025-05-01');
+  assert.equal(s.entries[1].pastReads[0].progress.unit, 'page');
+  // Zweimal normalisieren ändert nichts mehr
+  assert.deepEqual(Model.normalizeState(JSON.parse(JSON.stringify(s))), s);
+});
+
+test('Nochmal lesen: alter Durchgang bleibt erhalten, neuer beginnt heute', () => {
+  const entry = Model.createEntry({ status: 'read', finalRating: 5 });
+  entry.progress.startDate = '2025-03-01';
+  entry.progress.endDate = '2025-03-20';
+  entry.progress.percent = 100;
+  entry.progress.log = [{ date: '2025-03-10', page: 100 }];
+  const round = Model.startReread(entry, '2026-12-22');
+  assert.equal(round.status, 'read');
+  assert.equal(round.finalRating, 5);
+  assert.equal(round.progress.endDate, '2025-03-20');
+  assert.equal(entry.pastReads.length, 1);
+  assert.equal(entry.status, 'reading');
+  assert.equal(entry.finalRating, null);
+  assert.equal(entry.progress.startDate, '2026-12-22');
+  assert.equal(entry.progress.endDate, null);
+  assert.deepEqual(entry.progress.log, []);
+  // nur aus Gelesen/Abgebrochen
+  assert.equal(Model.startReread(entry, '2026-12-23'), null);
+  assert.equal(entry.pastReads.length, 1);
+});
+
+test('Zitate: anlegen mit optionaler Seite, leere ablehnen, entfernen', () => {
+  const entry = Model.createEntry();
+  assert.equal(Model.addQuote(entry, { text: '   ' }), null);
+  const q = Model.addQuote(entry, { text: ' Alles fließt. ', page: 12 }, '2026-12-22T10:00:00.000Z');
+  assert.equal(q.text, 'Alles fließt.');
+  assert.equal(q.page, '12');
+  Model.addQuote(entry, { text: 'Ohne Seite', page: '' });
+  assert.equal(entry.quotes[1].page, null);
+  const removed = Model.removeQuote(entry, q.id);
+  assert.equal(removed.index, 0);
+  assert.equal(entry.quotes.length, 1);
+  assert.equal(Model.removeQuote(entry, 'gibt-es-nicht'), null);
 });

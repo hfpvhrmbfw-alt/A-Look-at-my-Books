@@ -80,3 +80,21 @@ test('Mappen: Lesejahr, Tags im Farbwechsel, Wunschliste; Einzelbücher entfalle
     ['wish', 'Wunschliste', 'senf', ['d', 'e']],
   ]);
 });
+
+test('Jahresziel: anteilig fällig, vor oder hinter dem Plan', () => {
+  assert.equal(Stats.goalStatus(3, 0, '2026-06-30'), null);
+  assert.equal(Stats.goalStatus(3, '', '2026-06-30'), null);
+  // 30.6. ist Tag 181 von 365: 24 * 181 / 365 = 11,9 -> 11 fällig
+  assert.deepEqual(Stats.goalStatus(9, 24, '2026-06-30'), { goal: 24, read: 9, left: 15, expected: 11, diff: -2, done: false });
+  assert.equal(Stats.goalStatus(12, 24, '2026-06-30').diff, 1);
+  assert.equal(Stats.goalStatus(24, 24, '2026-12-31').done, true);
+  assert.equal(Stats.goalStatus(25, 24, '2026-12-31').left, 0);
+  assert.equal(Stats.goalStatus(0, 12, '2026-01-01').expected, 0);
+});
+
+test('Mappe Zitate schon ab einem Buch mit Zitaten', () => {
+  const f = Stats.folders([book('a', { quotes: 2 }), book('b')]);
+  const q = f.find((x) => x.kind === 'quotes');
+  assert.deepEqual(q.ids, ['a']);
+  assert.equal(Stats.folders([book('a'), book('b')]).some((x) => x.kind === 'quotes'), false);
+});

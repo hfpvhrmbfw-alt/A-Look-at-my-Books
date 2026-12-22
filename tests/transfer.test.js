@@ -21,7 +21,7 @@ function sampleState() {
 test('JSON-Export enthält alles außer dem API-Key, nur benutzte Cover', () => {
   const out = Transfer.exportJson(sampleState(), { c1: 'data:image/jpeg;base64,AAA', alt: 'data:x' }, new Date('2026-10-02T00:00:00Z'));
   assert.equal(out.app, 'buecher-tracker');
-  assert.equal(out.version, 2);
+  assert.equal(out.version, Model.VERSION);
   assert.equal(out.data.settings.googleApiKey, '');
   assert.equal(out.data.entries.length, 1);
   assert.deepEqual(Object.keys(out.covers), ['c1']);
