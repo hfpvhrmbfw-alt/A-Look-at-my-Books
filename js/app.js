@@ -2027,7 +2027,6 @@ function setFormValue(scope, field, value) {
   return prefix === 'e' ? 'secEbook' : 'secPrint';
 }
 
-/** Startet die Suche mit den Angaben aus dem Formular und öffnet den Vorschlags-Dialog. */
 /* ====================================================================
    ISBN scannen (Kamera). Lesen in js/barcode.js; wo der Browser einen eigenen
    Strichcode-Leser hat (BarcodeDetector, z. B. Chrome auf Android), wird der zuerst gefragt.
@@ -2140,6 +2139,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && $('scanDialog').open) $('scanDialog').close();
 });
 
+/** Startet die Suche mit den Angaben aus dem Formular und öffnet den Vorschlags-Dialog. */
 async function startEnrichment() {
   const query = takeTitleFromSearch(); // Titel oben: danach suchen
   const cur = formCurrent();
