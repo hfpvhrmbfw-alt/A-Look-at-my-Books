@@ -23,6 +23,8 @@
   'use strict';
 
   const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 Tage
+  const DEFAULT_LANGUAGE = 'Deutsch'; // wenn bei mir keine Sprache steht
+  const YEAR_SPAN = 5; // gezielte Suche: Erscheinungsjahr ±5 (Auflagen, ungenaue Angaben)
 
   // Felder, die vorgeschlagen werden können, mit Beschriftung
   const WORK_FIELDS = {
@@ -87,6 +89,48 @@
     const x = norm(a);
     const y = norm(b);
     return Boolean(x && y && (x.includes(y) || y.includes(x)));
+  }
+
+  /* ---------- Titel und Namen vergleichen ---------- */
+
+  const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+  const VOLUME_WORDS = new Set(['bd', 'band', 'teil', 'tl', 't', 'vol', 'nr']);
+
+  /** Titel für den Vergleich: "Winnetou I", "Winnetou. 1. Band" und "Werke. Bd. 7 Winnetou : Bd. 1"
+   *  werden zu "winnetou 1" (bzw. enthalten es). */
+  function titleKey(title) {
+    const words = norm(title).split(' ').filter(Boolean);
+    return words
+      .map((w, i) => (ROMAN[w] && (w !== 'i' && w !== 'v' && w !== 'x' || i === words.length - 1) ? String(ROMAN[w]) : w))
+      .filter((w) => !VOLUME_WORDS.has(w))
+      .join(' ');
+  }
+
+  /** Stecken alle Wörter des kürzeren Titels im längeren? "Winnetou I" passt zu
+   *  "Winnetou. 1. Band" und "Winnetou der Rote Gentleman. 1. Band", aber nicht zu "Winnetou II". */
+  function similarTitle(a, b) {
+    const x = titleKey(a).split(' ').filter(Boolean);
+    const y = titleKey(b).split(' ').filter(Boolean);
+    if (!x.length || !y.length) return false;
+    const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+    return short.every((w) => long.includes(w));
+  }
+
+  /** Gleiche Person, egal ob "Karl May" oder "May, Karl"; ein Nachname allein reicht. */
+  function similarName(a, b) {
+    const x = norm(a).split(' ').filter((w) => w.length > 1);
+    const y = norm(b).split(' ').filter((w) => w.length > 1);
+    if (!x.length || !y.length) return false;
+    const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+    return short.every((w) => long.includes(w)) || similar(a, b);
+  }
+
+  /** Suchtitel ohne Bandangabe am Ende ("Winnetou I" -> "Winnetou"), damit Datensätze wie
+   *  "Winnetou. 1. Band" gefunden werden. Die Bandnummer zählt danach beim Sortieren. */
+  function baseTitle(title) {
+    const t = String(title || '').trim();
+    const cut = t.replace(/[\s.,:;–-]*(?:\b(?:bd|band|teil|tl|vol)\.?\s*)?\b(?:i{1,3}|iv|vi{0,3}|ix|x|\d{1,2})\.?(?:\s*(?:band|teil))?$/i, '').trim();
+    return cut.length >= 3 ? cut : t;
   }
 
   /* ---------- Zusammenführen ---------- */
@@ -163,8 +207,11 @@
       score += 100;
       reasons.push('ISBN');
     }
-    if (input.title && similar(val(w.title), input.title)) { score += 10; reasons.push('Titel'); }
-    if (input.author && (val(w.authors) || []).some((a) => similar(a, input.author))) { score += 10; reasons.push('Autor:in'); }
+    if (input.title && val(w.title)) {
+      if (similarTitle(val(w.title), input.title)) { score += 10; reasons.push('Titel'); }
+      else score -= 30; // ein anderes Buch im selben Verlag soll nicht vor dem gesuchten stehen
+    }
+    if (input.author && (val(w.authors) || []).some((a) => similarName(a, input.author))) { score += 10; reasons.push('Autor:in'); }
     if (input.publisher && similar(val(ed.publisher), input.publisher)) { score += 30; reasons.push('Verlag'); }
     if (input.year && val(ed.year)) {
       const diff = Math.abs(Number(input.year) - val(ed.year));
@@ -172,7 +219,11 @@
       else score -= Math.min(15, diff);
     }
     if (input.binding && sameValue(val(ed.binding), input.binding)) { score += 10; reasons.push('Einband'); }
-    if (input.language && sameValue(val(ed.language), input.language)) { score += 5; reasons.push('Sprache'); }
+    if (input.language) {
+      if (sameValue(val(ed.language), input.language)) { score += 5; reasons.push('Sprache'); }
+    } else if (val(ed.language) && !sameValue(val(ed.language), DEFAULT_LANGUAGE)) {
+      score -= 15; // ohne Angabe: Übersetzungen in andere Sprachen nach hinten
+    }
     // Vollständigere Datensätze leicht bevorzugen
     score += Math.min(5, Object.keys(ed).length / 2) + group.sources.length;
     return { score, reasons };
@@ -302,28 +353,37 @@
     if (!candidates.length && (input.title || input.author)) {
       strategy = strategy ? 'isbn+title' : 'title';
       const query = { title: input.title || '', author: input.author || '' };
-      candidates = await askAll(query);
-      if (input.publisher || input.year) {
-        // Gezielt nach der Ausgabe suchen (DNB kann nach Verlag und Jahr filtern)
-        const narrow = await askAll(Object.assign({}, query, { publisher: input.publisher || '', year: input.year || '' }), sources.filter((s) => s === 'dnb'));
-        candidates = candidates.concat(narrow);
-      }
+      const [broad, narrow] = await Promise.all([askAll(query), askEdition()]);
+      candidates = broad.concat(narrow);
     }
     // 3. Besondere Ausgabe: zusätzlich gezielt nach Ausgabe-Details suchen, als weniger sicher markieren
     if (special.special) {
-      if (input.title && (input.publisher || input.year) && strategy !== 'title') {
-        const extra = await askAll({ title: input.title, author: input.author || '', publisher: input.publisher || '', year: input.year || '' }, sources.filter((s) => s === 'dnb'));
-        candidates = candidates.concat(extra);
-      }
+      if (strategy === 'isbn') candidates = candidates.concat(await askEdition());
       candidates = candidates.map((c) => Object.assign({}, c, { uncertain: true }));
     }
 
     const editions = rankEditions(mergeCandidates(candidates), Object.assign({}, input, { isbn }));
-    return { editions, errors, special, strategy };
+    const uniqueErrors = errors.filter((e, i) => errors.findIndex((x) => x.message === e.message) === i);
+    return { editions, errors: uniqueErrors, special, strategy };
+
+    /**
+     * Gezielt nach der Ausgabe suchen. Die allgemeine Suche liefert die neuesten Ausgaben
+     * zuerst, alte (z. B. Karl-May-Bände der 1950er) fallen dort heraus.
+     * - mit Jahr: im Zeitraum Jahr ±YEAR_SPAN, Titel ohne Bandangabe (Verlage heißen in alten
+     *   Datensätzen oft anders, z. B. "Karl-May-Verl.", deshalb hier ohne Verlag)
+     * - nur Verlag: nach Verlag
+     */
+    async function askEdition() {
+      if (!input.title || !(input.publisher || input.year)) return [];
+      const list = sources.filter((s) => s === 'dnb' || s === 'openlibrary');
+      const base = { title: baseTitle(input.title), author: input.author || '' };
+      if (Number(input.year)) return askAll(Object.assign(base, { year: Number(input.year), yearSpan: YEAR_SPAN }), list);
+      return askAll(Object.assign(base, { publisher: input.publisher }), list);
+    }
   }
 
   return {
     WORK_FIELDS, EDITION_FIELDS, CACHE_TTL_MS,
-    norm, sameValue, mergeCandidates, matchEdition, rankEditions, detectSpecial, compare, applyRows, lookup,
+    norm, sameValue, titleKey, similarTitle, similarName, baseTitle, mergeCandidates, matchEdition, rankEditions, detectSpecial, compare, applyRows, lookup,
   };
 });

@@ -410,6 +410,37 @@
    *   opts  = { fetch, apiKey }
    * Ergebnis: Liste von Kandidaten (leer, wenn nichts gefunden).
    */
+  /**
+   * Open Library: Ausgaben eines Zeitraums (year ±yearSpan) oder eines Verlags. Die Suche liefert
+   * je Werk die passendste Ausgabe; deren Datensatz wird danach vollständig geladen
+   * (Seiten, Einband, Cover).
+   */
+  async function openLibraryEditions(query, fetch) {
+    const y = Number(query.year);
+    const span = Number(query.yearSpan);
+    const params = [
+      query.title && `title=${encodeURIComponent(query.title)}`,
+      query.author && `author=${encodeURIComponent(query.author)}`,
+      y && span ? `q=${encodeURIComponent(`publish_year:[${y - span} TO ${y + span}]`)}` : '',
+      query.publisher && `publisher=${encodeURIComponent(query.publisher)}`,
+    ].filter(Boolean).join('&');
+    const search = await getJson(fetch, `https://openlibrary.org/search.json?${params}` +
+      '&fields=key,title,author_name,first_publish_year,subject,editions,editions.key&limit=5');
+    const docs = (search && search.docs) || [];
+    const lists = await Promise.all(docs.map(async (doc) => {
+      const eds = (doc.editions && doc.editions.docs) || [];
+      const w = parseOpenLibrarySearchDoc(doc);
+      return Promise.all(eds.slice(0, 1).map(async (e) => {
+        const full = await getJson(fetch, `https://openlibrary.org${e.key}.json`).catch(() => null);
+        if (!full) return null;
+        const c = parseOpenLibraryEdition(full);
+        c.work = Object.assign({}, w, c.work);
+        return c;
+      }));
+    }));
+    return lists.flat().filter(Boolean);
+  }
+
   const QUERIES = {
     async googlebooks(query, { fetch, apiKey }) {
       let q;
@@ -447,6 +478,9 @@
         Object.assign(c.work, Object.assign(parseOpenLibraryWork(work), c.work));
         return [c];
       }
+      // Gezielt nach Ausgaben aus dem Jahr ±yearSpan oder eines Verlags suchen. Die Werkliste
+      // (unten) enthält nur die ersten 30 Ausgaben und damit selten die alten.
+      if ((query.year && query.yearSpan) || query.publisher) return openLibraryEditions(query, fetch);
       // Titel/Autor: Werke suchen, dann die Ausgaben der besten Werke holen
       const params = [
         query.title && `title=${encodeURIComponent(query.title)}`,
@@ -468,16 +502,19 @@
 
     async dnb(query, { fetch }) {
       let q;
+      const y = Number(query.year);
+      const span = Number(query.yearSpan) || 0;
       if (query.isbn) q = `num=${query.isbn}`;
       else {
         q = [
           query.title && `tit=${cql(query.title)}`,
           query.author && `per=${cql(query.author)}`,
           query.publisher && `vlg=${cql(query.publisher)}`,
-          query.year && `jhr=${Number(query.year)}`,
+          y && (span ? `jhr within "${y - span} ${y + span}"` : `jhr=${y}`),
         ].filter(Boolean).join(' and ');
       }
-      const xml = await getText(fetch, dnbUrl(q));
+      // Zeitraum: mehr Treffer holen, weil Übersetzungen und Hörbücher mitkommen
+      const xml = await getText(fetch, dnbUrl(q, span ? 50 : 20));
       return xml ? parseDnb(xml) : [];
     },
   };
