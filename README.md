@@ -29,6 +29,8 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Nochmal lesen** (Detailseite eines gelesenen oder abgebrochenen Buchs): Der bisherige Durchgang
   bleibt mit Daten, Verlauf und Bewertung erhalten und zählt weiter in der Statistik.
 - **Zitate** je Buch (Detailseite) mit optionaler Seite; im Album liegt eine Mappe „Zitate“.
+- **Größenregler** im Regal: Marken größer oder kleiner ziehen, bis nur noch der Briefmarkenbogen zu sehen ist.
+  Geht auch mit zwei Fingern (am Mac mit der Zoom-Geste). Die Größe merkt sich jedes Gerät für sich.
 - **Jahresziel** (Einstellungen → Lesejahr): im Regal „2 / 24“, in der Statistik, ob du im Plan liegst.
 - **Erinnerung an die Sicherung**: Ist der letzte Export länger als 30 Tage her (oder gab es bei
   mindestens 5 Büchern noch keinen), erscheint im Regal ein Hinweis. „Später“ pausiert ihn 7 Tage.
@@ -160,6 +162,7 @@ npm test        # oder: node --test
 | `js/model.js` | Datenmodell Werk/Ausgabe/Eintrag, Migration, Laden |
 | `js/isbn.js` | ISBN prüfen und umrechnen |
 | `js/list.js` | Filtern, Sortieren, Warteschlange |
+| `js/shelfsize.js` | Größenregler im Regal: Reglerstellung, Spalten, Textmenge |
 | `js/score.js` | Score-Berechnung |
 | `js/progress.js` | Lesefortschritt |
 | `js/stats.js` | Statistik (Seiten je Tag, Zeiträume, Serie, Lesetempo) und Album-Mappen |

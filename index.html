@@ -55,7 +55,6 @@
       --maxw: 1080px;         /* Regal darf auf dem Desktop breiter werden */
       --colw: 720px;          /* Detailseite und Formulare: eine ruhige Spalte */
       --r-thumb: 10px;        /* kleine Bilder und Platzhalter */
-      --shelf-min: 140px;     /* Mindestbreite einer Marke im Regal (Handy: zwei Spalten) */
     }
 
     /* "hidden" soll immer ausblenden, auch bei Elementen mit display:flex (Knöpfe, Felder) */
@@ -145,6 +144,26 @@
     .shelf { list-style: none; padding: 0; margin: 22px 0 0; counter-reset: grp; }
     .shelf > li { min-width: 0; }
     .shelf > .wide { grid-column: 1 / -1; }
+    /* Spalten und Abstände kommen vom Größenregler (js/shelfsize.js). Zwei Finger zoomen das Regal, nicht die Seite */
+    .shelf {
+      grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+      gap: var(--gap-y, 22px) var(--gap-x, 16px); touch-action: pan-y;
+    }
+    .shelf > li { transform-origin: 0 0; }
+
+    /* Größenregler über dem Regal */
+    .sizer { display: flex; align-items: center; gap: 6px; margin: 12px 0 -10px; max-width: 520px; }
+    .sizer .iconbtn { flex: none; margin: 0; color: var(--muted); }
+    .sizer input {
+      flex: 1; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer;
+      -webkit-appearance: none; appearance: none;
+    }
+    .sizer input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--fill, 100%) 100% no-repeat, var(--line); }
+    .sizer input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line); }
+    .sizer input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); }
+    .sizer input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+    .sizer input::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+    .sizer output { flex: none; min-width: 76px; text-align: right; font: 600 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 
     /* Gruppen-Überschriften (Lese gerade / Als Nächstes / Backlog): Porto-Eyebrow mit laufender Nummer */
     .group-head { counter-increment: grp; margin: 10px 0 -8px; }
@@ -158,6 +177,18 @@
     .shelf .stamp { --stamp-pad: 9px; --d: 8px; --h: 2.5px; }
     .shelf .stamp-sub > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .stamp-title { overflow-wrap: anywhere; }
+    /* Je kleiner die Marke, desto weniger Text und desto feiner Zähnung und Schatten */
+    .shelf[data-density="titel"] .shelf-item .stamp { --stamp-pad: 6px; --d: 6px; --h: 1.9px; }
+    .shelf[data-density="titel"] .shelf-item .stamp-sub { display: none; }
+    .shelf[data-density="titel"] .shelf-item .stamp-title { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .shelf[data-density="bogen"] .shelf-item .stamp { --stamp-pad: 4px; --d: 4.5px; --h: 1.4px; filter: drop-shadow(0 1px 1.5px var(--shadow-color)); }
+    .shelf[data-density="bogen"] .shelf-item .stamp-cap { display: none; }
+    /* Motive und Stempel außerhalb des Bildschirms nicht mitrechnen: hält das Gleiten bei vielen Büchern flüssig */
+    .shelf-item .stamp-img, .shelf-item .postmark { content-visibility: auto; }
+    .shelf-item .postmark { aspect-ratio: 190 / 104; }
+    /* Beschriftung blendet aus, solange die Marken gleiten */
+    .shelf-item .stamp-cap { transition: opacity 200ms ease-out; }
+    .shelf.moving .shelf-item .stamp-cap { opacity: 0; transition: none; }
 
     /* "Lese gerade" als Abrisskarte (.ticket aus components.css): kleine Marke, Titel, Balken, Knopf.
        Eigene Klasse .ticket-content statt .ticket-main, weil .ticket-main alle span/b darin umformatiert. */
@@ -740,6 +771,14 @@
       </div>
     </div>
 
+    <!-- Größe der Marken: links kleiner, rechts größer (Rechnung in js/shelfsize.js) -->
+    <div class="sizer" id="sizer">
+      <button type="button" class="iconbtn" id="sizeSmaller" aria-label="Marken kleiner"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="6" height="6" rx="1"/><rect x="13.5" y="4.5" width="6" height="6" rx="1"/><rect x="4.5" y="13.5" width="6" height="6" rx="1"/><rect x="13.5" y="13.5" width="6" height="6" rx="1"/></svg></button>
+      <input type="range" id="sizeRange" min="0" max="1000" value="1000" aria-label="Größe der Marken">
+      <button type="button" class="iconbtn" id="sizeBigger" aria-label="Marken größer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="1.5"/></svg></button>
+      <output id="sizeOut" for="sizeRange"></output>
+    </div>
+
     <!-- Bücher werden per JavaScript eingefügt: Gruppen-Überschriften, "Lese gerade" als Abrisskarte, sonst Marken -->
     <ul class="shelf book-list" id="bookList" aria-live="polite"></ul>
     <div class="empty" id="emptyState" hidden></div>
@@ -1114,6 +1153,7 @@
   <script src="js/isbn.js"></script>
   <script src="js/model.js"></script>
   <script src="js/list.js"></script>
+  <script src="js/shelfsize.js"></script>
   <script src="js/score.js"></script>
   <script src="js/progress.js"></script>
   <script src="js/stats.js"></script>
