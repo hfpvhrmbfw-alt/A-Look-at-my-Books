@@ -20,7 +20,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = 2;
+  // Version 3 (12/2026): Einträge haben frühere Durchgänge (pastReads) und Zitate (quotes)
+  const VERSION = 3;
 
   // Status: interner Schlüssel -> angezeigter Text (Reihenfolge = Reihenfolge der Filter)
   const STATUSES = {
@@ -140,6 +141,8 @@
       },
       notes: '',
       tags: [],
+      pastReads: [],           // frühere Durchgänge: [{ status: 'read'|'dropped', finalRating, progress }]
+      quotes: [],              // Zitate: [{ id, text, page, addedAt }]
       addedAt: new Date().toISOString(),
       finalRating: null,       // Bewertung nach dem Lesen (1–5), fließt nicht in den Score ein
       sources: {},
@@ -246,6 +249,16 @@
         const entry = mergeDefaults(createEntry({ id: e.id, addedAt: e.addedAt }), e);
         if (!STATUSES[entry.status]) entry.status = 'backlog';
         entry.editionIds = entry.editionIds.filter((id) => editionIds.has(id));
+        entry.pastReads = (Array.isArray(entry.pastReads) ? entry.pastReads : [])
+          .filter((r) => r && typeof r === 'object' && r.progress && typeof r.progress === 'object')
+          .map((r) => ({
+            status: r.status === 'dropped' ? 'dropped' : 'read',
+            finalRating: Number(r.finalRating) >= 1 && Number(r.finalRating) <= 5 ? Number(r.finalRating) : null,
+            progress: mergeDefaults(createEntry().progress, r.progress),
+          }));
+        entry.quotes = (Array.isArray(entry.quotes) ? entry.quotes : [])
+          .filter((q) => q && typeof q === 'object' && typeof q.text === 'string' && q.text.trim())
+          .map((q) => ({ id: q.id || newId(), text: q.text, page: q.page == null || q.page === '' ? null : String(q.page), addedAt: q.addedAt || null }));
         return entry;
       });
     state.settings = mergeDefaults(clone(DEFAULT_SETTINGS), raw.settings || {});
@@ -286,6 +299,27 @@
 
   const KEYS = { v1: 'buecher-tracker.v1', v2: 'buecher-tracker.v2' };
 
+  /* ---------- Nochmal lesen ---------- */
+
+  /**
+   * Startet einen neuen Durchgang: Der bisherige (Daten, Verlauf, Bewertung) wandert in
+   * entry.pastReads, der Eintrag steht danach auf "Lese gerade" mit Beginn `today`.
+   * Nur für Gelesen/Abgebrochen. Gibt den abgelegten Durchgang zurück (oder null).
+   */
+  function startReread(entry, today) {
+    if (entry.status !== 'read' && entry.status !== 'dropped') return null;
+    const round = { status: entry.status, finalRating: entry.finalRating || null, progress: clone(entry.progress) };
+    entry.pastReads = (entry.pastReads || []).concat([round]);
+    const old = entry.progress;
+    entry.progress = createEntry().progress;
+    entry.progress.unit = old.unit || 'page';
+    entry.progress.chapterCount = old.chapterCount || null;
+    entry.progress.startDate = today;
+    entry.status = 'reading';
+    entry.finalRating = null;
+    return round;
+  }
+
   /* ---------- Hilfen für die Anzeige ---------- */
 
   /** Werk und Ausgaben zu einem Eintrag nachschlagen. */
@@ -306,6 +340,6 @@
   return {
     VERSION, KEYS, STATUSES, OPEN_STATUSES, OWNERSHIP, DEFAULT_SETTINGS,
     newId, emptyState, createWork, createEdition, createEntry,
-    migrateV1, normalizeState, loadFromStorage, resolve, setSource, splitList,
+    migrateV1, normalizeState, loadFromStorage, resolve, setSource, splitList, startReread,
   };
 });

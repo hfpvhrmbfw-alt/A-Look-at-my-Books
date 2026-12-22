@@ -560,7 +560,7 @@ function deleteBook(id) {
   }
   saveState();
   render();
-  showToast(`„${work.title}" gelöscht`, true);
+  showToast(`„${work.title}" gelöscht`, undoDelete);
 }
 
 /** Stellt das zuletzt gelöschte Buch an seiner alten Position wieder her. */
@@ -895,7 +895,8 @@ function nowTicket(book) {
 /** Wie viele Bücher wurden im laufenden Jahr gelesen (Enddatum in diesem Jahr)? */
 function readThisYear() {
   const year = String(new Date().getFullYear());
-  return state.entries.filter((e) => e.status === 'read' && (e.progress.endDate || '').startsWith(year)).length;
+  const rounds = state.entries.flatMap((e) => [{ status: e.status, progress: e.progress }].concat(e.pastReads || []));
+  return rounds.filter((r) => r.status === 'read' && (r.progress.endDate || '').startsWith(year)).length;
 }
 
 /** Zeichnet das Regal: Filter, Zähler, Gruppen, Abrisskarte und Marken. */
@@ -1087,10 +1088,27 @@ function renderDetail(id) {
     row.append(up, down);
     actions.appendChild(row);
   }
+  if (isDone(book.status)) actions.appendChild(actionBtn('Nochmal lesen', 'reread'));
   const row = el('div', 'row2');
   row.append(actionBtn('Bearbeiten', 'edit'), actionBtn('Löschen', 'delete', 'btn-danger'));
   actions.appendChild(row);
   view.appendChild(actions);
+
+  // Frühere Durchgänge (neueste zuerst)
+  if ((entry.pastReads || []).length) {
+    const box = el('section', 'detail-section');
+    box.appendChild(el('h2', 'detail-head', entry.pastReads.length === 1 ? 'Früherer Durchgang' : `Frühere Durchgänge · ${entry.pastReads.length}`));
+    const ul = el('ul', 'rounds');
+    entry.pastReads.slice().reverse().forEach((r) => {
+      const li = el('li');
+      const span = [r.progress.startDate, r.progress.endDate].filter(Boolean).map(formatDate).join(' bis ');
+      li.appendChild(el('span', null, [STATUSES[r.status], span].filter(Boolean).join(' · ')));
+      if (r.finalRating) li.appendChild(starsElement(r.finalRating, 'Bewertung'));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    view.appendChild(box);
+  }
 
   // Weitere Angaben: Status, Format, Score, Sterne, Tags, Notizen
   const info = el('div', 'detail-info');
@@ -1125,6 +1143,15 @@ function statBooks() {
     progress: b.entry.progress,
     genres: List.genresOf(b),
   }));
+}
+
+/** Für die Statistik: jeder Durchgang zählt einzeln (auch frühere, siehe "Nochmal lesen"). */
+function statRounds() {
+  return statBooks().flatMap((b) => {
+    const entry = state.entries.find((e) => e.id === b.id);
+    const past = (entry && entry.pastReads) || [];
+    return [b].concat(past.map((r, i) => Object.assign({}, b, { id: `${b.id}#${i + 1}`, status: r.status, progress: r.progress })));
+  });
 }
 
 // Mappenfarben: Hintergrund und Schrift darauf
@@ -1232,7 +1259,7 @@ let statBarsData = [];
 function renderStats() {
   const today = Progress.today();
   const year = Number(today.slice(0, 4));
-  const books = statBooks();
+  const books = statRounds();
   const byDay = Stats.pagesByDay(books);
   const p = Stats.period(byDay, statPeriod, today);
 
@@ -2231,9 +2258,11 @@ els.enrichDialog.addEventListener('close', () => { enrichRun++; });
    Kurze Meldung (Toast)
    ==================================================================== */
 
-function showToast(text, withUndo = false) {
+/** Kurze Meldung; mit `undo` (Funktion) erscheint "Rückgängig". */
+function showToast(text, undo = null) {
   els.toastText.textContent = text;
-  els.toastUndo.hidden = !withUndo;
+  undoAction = typeof undo === 'function' ? undo : null;
+  els.toastUndo.hidden = !undoAction;
   els.toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, 6000);
@@ -2242,7 +2271,9 @@ function showToast(text, withUndo = false) {
 function hideToast() {
   els.toast.hidden = true;
   lastDeleted = null;
+  undoAction = null;
 }
+let undoAction = null;
 
 /* ====================================================================
    Ereignisse (Klicks, Eingaben)
@@ -2278,7 +2309,7 @@ els.isbn.addEventListener('blur', () => {
 els.isbn.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); startEnrichment(); }
 });
-els.toastUndo.addEventListener('click', undoDelete);
+els.toastUndo.addEventListener('click', () => { if (undoAction) undoAction(); });
 
 // Klick auf den abgedunkelten Hintergrund schließt den Dialog
 els.dialog.addEventListener('click', (e) => {
@@ -2360,6 +2391,7 @@ function runBookAction(action, id, delta) {
   if (action === 'edit') openDialog(book);
   if (action === 'progress') openProgress(book);
   if (action === 'stamp') stampAsRead(book);
+  if (action === 'reread') rereadBook(book);
   if (action === 'move') {
     if (List.moveInQueue(state.entries, id, Number(delta))) {
       saveState();
@@ -2372,6 +2404,23 @@ function runBookAction(action, id, delta) {
   if (action === 'delete') {
     if (confirm(`„${book.title}" wirklich löschen?`)) deleteBook(id);
   }
+}
+
+/** "Nochmal lesen": bisherigen Durchgang ablegen, neu beginnen (mit Rückgängig). */
+function rereadBook(book) {
+  const entry = book.entry;
+  const before = JSON.parse(JSON.stringify(entry));
+  if (!Model.startReread(entry, Progress.today())) return;
+  Model.setSource(entry, 'status', 'manual');
+  saveState();
+  render();
+  showToast(`„${book.title}": neuer Durchgang begonnen`, () => {
+    const i = state.entries.findIndex((e) => e.id === before.id);
+    if (i !== -1) state.entries[i] = before;
+    saveState();
+    hideToast();
+    render();
+  });
 }
 
 /** "Als gelesen stempeln": Status Gelesen, 100 %, Enddatum heute; der Stempel schlägt auf. */

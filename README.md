@@ -22,6 +22,8 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
   Bestätigung übernommen; die Herkunft jedes Feldes wird gespeichert. Cover werden lokal gespeichert.
 - **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle). Auf dem iPhone öffnet
   „Export JSON“ das Teilen-Menü, z. B. für „In Dateien sichern“ → iCloud Drive.
+- **Nochmal lesen** (Detailseite eines gelesenen oder abgebrochenen Buchs): Der bisherige Durchgang
+  bleibt mit Daten, Verlauf und Bewertung erhalten und zählt weiter in der Statistik.
 - **Jahresziel** (Einstellungen → Lesejahr): im Regal „2 / 24“, in der Statistik, ob du im Plan liegst.
 - **Erinnerung an die Sicherung**: Ist der letzte Export länger als 30 Tage her (oder gab es bei
   mindestens 5 Büchern noch keinen), erscheint im Regal ein Hinweis. „Später“ pausiert ihn 7 Tage.
