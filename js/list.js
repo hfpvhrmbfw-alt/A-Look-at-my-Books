@@ -157,8 +157,37 @@
     return true;
   }
 
+  /* ---------- Doppelte Bücher ---------- */
+
+  /** Für den Vergleich: nur Buchstaben und Ziffern, ohne Akzente ("Der Schatz im Silbersee!" -> "derschatzimsilbersee"). */
+  function compact(text) {
+    return normalize(text).replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+  }
+
+  /**
+   * Steht das Buch schon im Regal? Gleiche ISBN (10 oder 13) oder gleicher Titel und
+   * (sofern bei beiden angegeben) mindestens eine gleiche Autor:in.
+   * `candidate`: { isbns: [], title, authors: [] }. Ergebnis: das gefundene Buch oder null.
+   */
+  function findDuplicate(books, candidate) {
+    const isbns = new Set((candidate.isbns || []).map((i) => String(i || '').replace(/[^0-9X]/gi, '').toUpperCase()).filter(Boolean));
+    const title = compact(candidate.title);
+    const authors = new Set((candidate.authors || []).map(compact).filter(Boolean));
+    for (const b of books) {
+      const own = (b.editions || []).flatMap((e) => [e.isbn13, e.isbn10]).filter(Boolean).map((i) => String(i).toUpperCase());
+      if (own.some((i) => isbns.has(i))) return b;
+    }
+    if (!title) return null;
+    for (const b of books) {
+      if (compact(b.work.title) !== title) continue;
+      const theirs = (b.work.authors || []).map(compact).filter(Boolean);
+      if (!authors.size || !theirs.length || theirs.some((a) => authors.has(a))) return b;
+    }
+    return null;
+  }
+
   return {
     VIEWS, FORMAT_FILTERS, SORTS, normalize, filterBooks, genresOf, pagesOf,
-    sortBooks, normalizeQueue, moveInQueue,
+    sortBooks, normalizeQueue, moveInQueue, findDuplicate,
   };
 });

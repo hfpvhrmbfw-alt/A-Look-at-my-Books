@@ -1617,6 +1617,7 @@ function paintOwnership() {
 /** Öffnet den Dialog – leer für ein neues Buch oder befüllt zum Bearbeiten. */
 function openDialog(book = null) {
   editingId = book ? book.id : null;
+  hideDupNote();
   const entry = book ? book.entry : null;
   const work = book ? book.work : null;
   const ownership = entry ? (entry.ownership || '') : 'none';
@@ -1728,12 +1729,47 @@ function submitForm(event) {
     return;
   }
 
+  // Neues Buch, das schon im Regal steht? Erst fragen (einmal "Trotzdem speichern" genügt)
+  if (!editingId && !dupConfirmed) {
+    const dup = List.findDuplicate(allBooks(), {
+      isbns: [data.isbn.isbn13, data.isbn.isbn10, data.ebookIsbn.isbn13, data.ebookIsbn.isbn10],
+      title: data.title,
+      authors: data.authors,
+    });
+    if (dup) {
+      dupBookId = dup.id;
+      $('dupText').textContent = `„${dup.title}" steht schon im Regal (${STATUSES[dup.status] || dup.status}).`;
+      $('dupNote').hidden = false;
+      $('dupNote').scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
+
   if (editingId) updateBook(editingId, data);
   else addBook(data);
 
   closeDialog();
   render();
 }
+
+let dupConfirmed = false;  // "Trotzdem speichern" wurde getippt
+let dupBookId = null;      // gefundenes Buch für "Öffnen"
+function hideDupNote() {
+  dupConfirmed = false;
+  dupBookId = null;
+  $('dupNote').hidden = true;
+}
+$('dupSaveBtn').addEventListener('click', () => {
+  dupConfirmed = true;
+  $('dupNote').hidden = true;
+  els.form.requestSubmit();
+});
+$('dupOpenBtn').addEventListener('click', () => {
+  const id = dupBookId;
+  closeDialog();
+  if (id) go(`#buch/${encodeURIComponent(id)}`);
+});
+els.title.addEventListener('input', () => { if (!$('dupNote').hidden) hideDupNote(); });
 
 /** Liste "Herkunft der Angaben": je Feld manuell oder Quelle mit Abrufdatum. */
 function paintProvenance(entry, work, edition) {

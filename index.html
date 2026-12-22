@@ -437,12 +437,13 @@
     /* Metadaten-Vorschläge */
     .enrich-errors { margin: 0 0 8px; padding-left: 18px; color: var(--err); font-size: 0.85rem; }
     /* Erinnerung an die Sicherung im Regal */
-    .backup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; }
-    .backup-note > span:first-child { flex: 1 1 220px; }
-    .backup-note[hidden] { display: none; }
+    .backup-note, .dup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; }
+    .dup-note { margin: 0 0 12px; }
+    .backup-note > span:first-child, .dup-note > span:first-child { flex: 1 1 220px; }
+    .backup-note[hidden], .dup-note[hidden] { display: none; }
     .backup-note-btns { display: flex; gap: 8px; }
-    .backup-note .btn { min-height: 40px; }
-    @media (pointer: coarse) { .backup-note .btn { min-height: 44px; } }
+    .backup-note .btn, .dup-note .btn { min-height: 40px; }
+    @media (pointer: coarse) { .backup-note .btn, .dup-note .btn { min-height: 44px; } }
     /* Hinweis als kleine Abrisskarte (.note aus porto-formen.css) */
     .enrich-note { background: var(--accent-tint); font-size: 0.9rem; margin: 0 0 12px; }
     .edition-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -886,6 +887,14 @@
 
       <p class="field-hint" id="formNote" role="status"></p>
       <p class="error" id="formError" role="alert"></p>
+      <!-- Steht das Buch schon im Regal? (List.findDuplicate) -->
+      <div class="note dup-note" id="dupNote" role="alert" hidden>
+        <span id="dupText"></span>
+        <span class="backup-note-btns">
+          <button type="button" class="btn" id="dupOpenBtn">Öffnen</button>
+          <button type="button" class="btn" id="dupSaveBtn">Trotzdem speichern</button>
+        </span>
+      </div>
 
       <div class="dialog-actions">
         <button type="button" class="btn" id="cancelBtn">Abbrechen</button>
