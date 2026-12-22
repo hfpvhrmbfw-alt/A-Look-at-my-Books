@@ -145,6 +145,21 @@
       .sort((a, b) => b.pages - a.pages)[0] || null;
   }
 
+  /**
+   * Jahresziel: Wie weit bin ich, und liege ich im Plan?
+   * `expected` = Bücher, die bis heute anteilig fällig wären (abgerundet).
+   * Ergebnis: null ohne Ziel, sonst { goal, read, left, expected, diff, done }.
+   */
+  function goalStatus(read, goal, today) {
+    const g = Math.round(Number(goal));
+    if (!(g > 0)) return null;
+    const y = Number(today.slice(0, 4));
+    const dayOfYear = Math.round((parse(today) - Date.UTC(y, 0, 1)) / DAY) + 1;
+    const daysInYear = Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / DAY);
+    const expected = Math.floor((g * dayOfYear) / daysInYear);
+    return { goal: g, read, left: Math.max(0, g - read), expected, diff: read - expected, done: read >= g };
+  }
+
   /* ---------- Album: Mappen ---------- */
 
   const FOLDER_COLORS = ['accent', 'himmel', 'senf', 'rose'];
@@ -191,5 +206,5 @@
     return out.filter((f) => f.ids.length >= 2);
   }
 
-  return { MONTHS, MONTHS_LONG, addDays, pagesByDay, period, tempo, longestStreak, readIn, thickest, folders };
+  return { MONTHS, MONTHS_LONG, addDays, pagesByDay, period, tempo, longestStreak, readIn, thickest, goalStatus, folders };
 });

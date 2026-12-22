@@ -48,6 +48,7 @@
     googleApiKey: '',
     autoEnrichOnIsbn: false,
     sort: 'score',           // zuletzt gewählte Sortierung der Liste
+    goals: {},               // Jahresziel je Lesejahr: { '2026': 24 }
   };
 
   function newId() {

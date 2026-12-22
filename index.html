@@ -104,6 +104,8 @@
 
     /* ---------- Regal ---------- */
     .p-top .bigstat { color: var(--ink); }
+    /* Jahresziel neben der Zahl: "2 / 24" */
+    .goal-of { font-family: var(--font-title); font-weight: 700; font-size: 22px; color: var(--muted); margin-left: 4px; }
     .views { max-width: 520px; }
     .views [role="tab"] { min-height: 40px; padding: 0 6px; white-space: nowrap; }
     .views [role="tab"][aria-selected="true"] { color: var(--ink); }
@@ -649,7 +651,7 @@
   <main class="view" id="viewRegal">
     <div class="p-top">
       <h1 class="p-title">Regal</h1>
-      <div class="n"><div class="p-hint" id="readYearHint">gelesen</div><b class="bigstat" id="readCount">0</b></div>
+      <div class="n"><div class="p-hint" id="readYearHint">gelesen</div><b class="bigstat" id="readCount">0</b><span class="goal-of" id="readGoal" hidden></span></div>
     </div>
 
     <!-- Erinnerung an die Sicherung (Logik in js/backup.js): erscheint nach 30 Tagen ohne Export -->
@@ -968,6 +970,13 @@
         Fehlende Angaben zählen nicht mit, Gewicht 0 schaltet ein Kriterium ab.</p>
       <div class="weights" id="weightFields"></div>
       <button type="button" class="btn" id="resetWeightsBtn">Standard wiederherstellen</button>
+
+      <h3 class="settings-head">Lesejahr</h3>
+      <div class="field">
+        <label for="goalInput" id="goalLabel">Jahresziel (Bücher)</label>
+        <input id="goalInput" type="number" inputmode="numeric" min="1" max="999" placeholder="kein Ziel">
+      </div>
+      <p class="field-hint">Leer lassen, wenn du dir kein Ziel setzen willst. Das Ziel gilt nur für das laufende Jahr.</p>
 
       <h3 class="settings-head">Metadaten-Suche</h3>
       <div class="checks" id="sourceChecks">

@@ -906,6 +906,12 @@ function renderRegal() {
   $('yearLabel').textContent = `Lesejahr ${year}`;
   $('readYearHint').textContent = `gelesen ${year}`;
   const count = readThisYear();
+  const goal = Stats.goalStatus(count, (state.settings.goals || {})[year], Progress.today());
+  $('readGoal').hidden = !goal;
+  if (goal) {
+    $('readGoal').textContent = `/ ${goal.goal}`;
+    $('readYearHint').textContent = `gelesen ${year} · Ziel ${goal.goal}`;
+  }
   const counter = $('readCount');
   if (counter.textContent !== String(count)) {
     if (counter.dataset.ready) Porto.countTo(counter, count, 400);
@@ -1308,6 +1314,15 @@ function renderStats() {
     thick ? `${thick.pages.toLocaleString('de-DE')} Seiten` : `Noch kein Buch mit Seitenzahl in ${year} gelesen.`,
     String(year)));
   const read = Stats.readIn(books, year);
+  const goal = Stats.goalStatus(read.length, (state.settings.goals || {})[year], today);
+  if (goal) {
+    const plan = goal.done ? `Geschafft! ${goal.read - goal.goal > 0 ? `${goal.read - goal.goal} mehr als geplant.` : 'Ziel erreicht.'}`
+      : goal.diff >= 0 ? `Im Plan${goal.diff ? `, ${goal.diff} ${goal.diff === 1 ? 'Buch' : 'Bücher'} voraus` : ''} · noch ${goal.left} bis Silvester`
+        : `${-goal.diff} ${goal.diff === -1 ? 'Buch' : 'Bücher'} hinter dem Plan · noch ${goal.left} bis Silvester`;
+    tickets.appendChild(statTicket('Jahresziel', `${goal.read} von ${goal.goal}`, plan, String(year)));
+  } else {
+    tickets.appendChild(statTicket('Jahresziel', 'noch keins', 'In den Einstellungen unter „Lesejahr“ festlegen.', String(year)));
+  }
   const pagesRead = Object.entries(byDay).filter(([d]) => d.startsWith(String(year))).reduce((sum, [, n]) => sum + n, 0);
   tickets.appendChild(statTicket('Gelesen',
     read.length === 1 ? '1 Buch' : `${read.length} Bücher`,
@@ -2551,6 +2566,9 @@ $('settingsBtn').addEventListener('click', () => {
   $('sourceChecks').querySelectorAll('input').forEach((cb) => { cb.checked = state.settings.sources[cb.value] !== false; });
   $('googleKey').value = state.settings.googleApiKey || '';
   $('autoEnrich').checked = Boolean(state.settings.autoEnrichOnIsbn);
+  const goalYear = String(new Date().getFullYear());
+  $('goalLabel').textContent = `Jahresziel ${goalYear} (Bücher)`;
+  $('goalInput').value = (state.settings.goals || {})[goalYear] || '';
   showAppVersion();
   showBackupStatus();
   els.settingsDialog.showModal();
@@ -2575,6 +2593,11 @@ els.settingsForm.addEventListener('submit', (e) => {
   $('sourceChecks').querySelectorAll('input').forEach((cb) => { state.settings.sources[cb.value] = cb.checked; });
   state.settings.googleApiKey = $('googleKey').value.trim();
   state.settings.autoEnrichOnIsbn = $('autoEnrich').checked;
+  const goalYear = String(new Date().getFullYear());
+  const goalValue = Math.round(Number($('goalInput').value));
+  state.settings.goals = Object.assign({}, state.settings.goals);
+  if (goalValue > 0) state.settings.goals[goalYear] = Math.min(goalValue, 999);
+  else delete state.settings.goals[goalYear];
   saveState();
   els.settingsDialog.close();
   render();
