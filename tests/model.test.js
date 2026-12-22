@@ -159,3 +159,17 @@ test('Nochmal lesen: alter Durchgang bleibt erhalten, neuer beginnt heute', () =
   assert.equal(Model.startReread(entry, '2026-12-23'), null);
   assert.equal(entry.pastReads.length, 1);
 });
+
+test('Zitate: anlegen mit optionaler Seite, leere ablehnen, entfernen', () => {
+  const entry = Model.createEntry();
+  assert.equal(Model.addQuote(entry, { text: '   ' }), null);
+  const q = Model.addQuote(entry, { text: ' Alles fließt. ', page: 12 }, '2026-12-22T10:00:00.000Z');
+  assert.equal(q.text, 'Alles fließt.');
+  assert.equal(q.page, '12');
+  Model.addQuote(entry, { text: 'Ohne Seite', page: '' });
+  assert.equal(entry.quotes[1].page, null);
+  const removed = Model.removeQuote(entry, q.id);
+  assert.equal(removed.index, 0);
+  assert.equal(entry.quotes.length, 1);
+  assert.equal(Model.removeQuote(entry, 'gibt-es-nicht'), null);
+});

@@ -320,6 +320,26 @@
     return round;
   }
 
+  /* ---------- Zitate ---------- */
+
+  /** Hängt ein Zitat an (Text Pflicht, Seite optional als Text, z. B. "12" oder "IV"). Gibt es zurück oder null. */
+  function addQuote(entry, { text, page }, at) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const p = String(page == null ? '' : page).trim();
+    const quote = { id: newId(), text: t, page: p || null, addedAt: at || null };
+    entry.quotes = (entry.quotes || []).concat([quote]);
+    return quote;
+  }
+
+  /** Entfernt ein Zitat; gibt { quote, index } zurück (für Rückgängig) oder null. */
+  function removeQuote(entry, id) {
+    const index = (entry.quotes || []).findIndex((q) => q.id === id);
+    if (index === -1) return null;
+    const [quote] = entry.quotes.splice(index, 1);
+    return { quote, index };
+  }
+
   /* ---------- Hilfen für die Anzeige ---------- */
 
   /** Werk und Ausgaben zu einem Eintrag nachschlagen. */
@@ -340,6 +360,6 @@
   return {
     VERSION, KEYS, STATUSES, OPEN_STATUSES, OWNERSHIP, DEFAULT_SETTINGS,
     newId, emptyState, createWork, createEdition, createEntry,
-    migrateV1, normalizeState, loadFromStorage, resolve, setSource, splitList, startReread,
+    migrateV1, normalizeState, loadFromStorage, resolve, setSource, splitList, startReread, addQuote, removeQuote,
   };
 });

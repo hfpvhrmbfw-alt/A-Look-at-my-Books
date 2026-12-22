@@ -171,7 +171,8 @@
   /**
    * Mappen fürs Album: je Lesejahr (Tannengrün), je Tag/Genre (Farben im Wechsel),
    * eine für die Wunschliste. Mappen mit weniger als zwei Büchern entfallen.
-   * Ergebnis: [{ key, kind: 'year'|'genre'|'wish', title, color, ids }]
+   * Dazu eine Mappe "Zitate" für alle Bücher mit mindestens einem Zitat (`quotes` = Anzahl).
+   * Ergebnis: [{ key, kind: 'year'|'genre'|'wish'|'quotes', title, color, ids }]
    */
   function folders(books) {
     const years = new Map();
@@ -203,7 +204,11 @@
       .sort((a, b) => b[1].ids.length - a[1].ids.length || a[1].title.localeCompare(b[1].title, 'de'));
     tagged.forEach(([k, g], i) => out.push({ key: 'genre:' + k, kind: 'genre', title: g.title, color: FOLDER_COLORS[i % FOLDER_COLORS.length], ids: g.ids }));
     if (wish.length) out.push({ key: 'wish', kind: 'wish', title: 'Wunschliste', color: FOLDER_COLORS[tagged.length % FOLDER_COLORS.length], ids: wish });
-    return out.filter((f) => f.ids.length >= 2);
+    const result = out.filter((f) => f.ids.length >= 2);
+    // Zitate: schon ab einem Buch mit Zitaten eine eigene Mappe
+    const quoted = books.filter((b) => b.quotes > 0).map((b) => b.id);
+    if (quoted.length) result.push({ key: 'quotes', kind: 'quotes', title: 'Zitate', color: 'rose', ids: quoted });
+    return result;
   }
 
   return { MONTHS, MONTHS_LONG, addDays, pagesByDay, period, tempo, longestStreak, readIn, thickest, goalStatus, folders };

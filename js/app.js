@@ -1142,6 +1142,30 @@ function renderDetail(id) {
   actions.appendChild(row);
   view.appendChild(actions);
 
+  // Zitate
+  const qs = el('section', 'detail-section');
+  qs.appendChild(el('h2', 'detail-head', (entry.quotes || []).length ? `Zitate · ${entry.quotes.length}` : 'Zitate'));
+  if ((entry.quotes || []).length) {
+    const ul = el('ul', 'quotes');
+    for (const q of entry.quotes) {
+      const li = el('li');
+      const bq = el('blockquote');
+      bq.appendChild(el('p', null, q.text));
+      if (q.page) bq.appendChild(el('cite', null, `S. ${q.page}`));
+      const del = el('button', 'iconbtn');
+      del.type = 'button';
+      del.dataset.action = 'quote-delete';
+      del.dataset.quote = q.id;
+      del.setAttribute('aria-label', 'Zitat löschen');
+      del.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+      li.append(bq, del);
+      ul.appendChild(li);
+    }
+    qs.appendChild(ul);
+  }
+  qs.appendChild(actionBtn('Zitat hinzufügen', 'quote-add'));
+  view.appendChild(qs);
+
   // Frühere Durchgänge (neueste zuerst)
   if ((entry.pastReads || []).length) {
     const box = el('section', 'detail-section');
@@ -1190,6 +1214,7 @@ function statBooks() {
     status: b.status,
     progress: b.entry.progress,
     genres: List.genresOf(b),
+    quotes: (b.entry.quotes || []).length,
   }));
 }
 
@@ -1248,7 +1273,7 @@ function renderAlbum() {
     }
     const front = el('span', 'folder-front');
     front.appendChild(el('b', null, f.title));
-    const kind = f.kind === 'year' ? 'Lesejahr' : f.kind === 'genre' ? 'Tag/Genre' : 'Noch zu lesen';
+    const kind = { year: 'Lesejahr', genre: 'Tag/Genre', wish: 'Noch zu lesen', quotes: 'Mit Zitaten' }[f.kind] || '';
     const sub = el('span');
     sub.append(kind, el('br'), markenText(f.ids.length));
     front.appendChild(sub);
@@ -2440,6 +2465,8 @@ function runBookAction(action, id, delta) {
   if (action === 'progress') openProgress(book);
   if (action === 'stamp') stampAsRead(book);
   if (action === 'reread') rereadBook(book);
+  if (action === 'quote-add') openQuote(book);
+  if (action === 'quote-delete') deleteQuote(book, delta);
   if (action === 'move') {
     if (List.moveInQueue(state.entries, id, Number(delta))) {
       saveState();
@@ -2500,8 +2527,48 @@ els.list.addEventListener('click', (e) => {
 // Detailseite: alle Knöpfe über data-action
 $('viewDetail').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
-  if (btn && !btn.disabled) runBookAction(btn.dataset.action, $('viewDetail').dataset.id, btn.dataset.delta);
+  if (btn && !btn.disabled) runBookAction(btn.dataset.action, $('viewDetail').dataset.id, btn.dataset.delta || btn.dataset.quote);
 });
+
+/* ---------- Zitate (Detailseite) ---------- */
+let quoteId = null; // Eintrag im Zitat-Dialog
+function openQuote(book) {
+  quoteId = book.id;
+  $('quoteBook').textContent = book.title;
+  $('qText').value = '';
+  $('qPage').value = book.entry.progress.page != null ? String(book.entry.progress.page) : '';
+  $('quoteError').textContent = '';
+  $('quoteDialog').showModal();
+  $('qText').focus();
+}
+$('quoteForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const entry = state.entries.find((x) => x.id === quoteId);
+  if (!entry) return;
+  if (!Model.addQuote(entry, { text: $('qText').value, page: $('qPage').value }, new Date().toISOString())) {
+    $('quoteError').textContent = 'Bitte ein Zitat eintragen.';
+    $('qText').focus();
+    return;
+  }
+  saveState();
+  $('quoteDialog').close();
+  render();
+});
+$('quoteCancelBtn').addEventListener('click', () => $('quoteDialog').close());
+$('quoteDialog').addEventListener('click', (e) => { if (e.target === $('quoteDialog')) $('quoteDialog').close(); });
+function deleteQuote(book, id) {
+  const removed = Model.removeQuote(book.entry, id);
+  if (!removed) return;
+  saveState();
+  render();
+  showToast('Zitat gelöscht', () => {
+    const entry = state.entries.find((x) => x.id === book.id);
+    if (entry) entry.quotes.splice(removed.index, 0, removed.quote);
+    saveState();
+    hideToast();
+    render();
+  });
+}
 
 // Leiste unten: Bereiche
 $('pillbar').addEventListener('click', (e) => {

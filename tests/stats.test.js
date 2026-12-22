@@ -91,3 +91,10 @@ test('Jahresziel: anteilig fällig, vor oder hinter dem Plan', () => {
   assert.equal(Stats.goalStatus(25, 24, '2026-12-31').left, 0);
   assert.equal(Stats.goalStatus(0, 12, '2026-01-01').expected, 0);
 });
+
+test('Mappe Zitate schon ab einem Buch mit Zitaten', () => {
+  const f = Stats.folders([book('a', { quotes: 2 }), book('b')]);
+  const q = f.find((x) => x.kind === 'quotes');
+  assert.deepEqual(q.ids, ['a']);
+  assert.equal(Stats.folders([book('a'), book('b')]).some((x) => x.kind === 'quotes'), false);
+});

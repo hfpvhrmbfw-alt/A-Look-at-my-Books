@@ -211,6 +211,13 @@
     .rounds { list-style: none; margin: 0; padding: 0; }
     .rounds li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
     .rounds li:last-child { border-bottom: 0; }
+    .quotes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+    .quotes li { display: flex; gap: 8px; align-items: start; background: var(--surface); border-radius: var(--r-card); padding: 14px 8px 14px 16px; }
+    .quotes blockquote { flex: 1; margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--accent); }
+    .quotes blockquote p { margin: 0; font: 600 1.05rem/1.4 var(--font-title); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .quotes cite { display: block; margin-top: 6px; font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--muted); font-style: normal; }
+    .quotes .iconbtn { flex: none; }
+    .detail-section > .btn { width: 100%; }
     .p-actions .btn { width: 100%; min-height: 48px; font-size: 14px; }
     .p-actions .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .ticket .ticket-main .bar { display: block; }
@@ -978,6 +985,27 @@
       <div class="dialog-actions">
         <button type="button" class="btn" id="progressDoneBtn">Fertig gelesen</button>
         <button type="button" class="btn" id="progressCancelBtn">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Zitat hinzufügen (Detailseite) -->
+  <dialog id="quoteDialog" aria-labelledby="quoteTitle">
+    <form class="dialog-form" id="quoteForm" method="dialog" novalidate>
+      <h2 id="quoteTitle">Zitat hinzufügen</h2>
+      <p class="book-sub" id="quoteBook"></p>
+      <div class="field">
+        <label for="qText">Zitat</label>
+        <textarea id="qText" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label for="qPage">Seite (optional)</label>
+        <input id="qPage" type="text" inputmode="numeric" autocomplete="off">
+      </div>
+      <p class="error" id="quoteError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="quoteCancelBtn">Abbrechen</button>
         <button type="submit" class="btn btn-primary">Speichern</button>
       </div>
     </form>
