@@ -123,6 +123,14 @@ erreichbar (Zeitüberschreitung, zu viele Anfragen oder vom Browser blockiert), 
 und im Dialog genannt. Offline sagt die Suche das in einem Satz; die App bleibt voll nutzbar.
 Ergebnisse werden 30 Tage zwischengespeichert, übernommene Cover dauerhaft auf dem Gerät.
 
+**Alte Ausgaben ohne ISBN** (z. B. Karl-May-Bände der 1950er): Die allgemeine Suche liefert die
+neuesten Ausgaben zuerst. Steht ein Erscheinungsjahr im Formular, sucht die App deshalb zusätzlich
+bei DNB und Open Library gezielt im Zeitraum ±5 Jahre, ohne Bandangabe im Titel ("Winnetou I" →
+"Winnetou"); steht nur der Verlag da, gezielt nach Verlag. Beim Sortieren zählen "Winnetou I",
+"Winnetou. 1. Band" und "Bd. 1" als gleicher Band, "May, Karl" als "Karl May"; andere Titel desselben
+Verlags und (ohne eigene Sprachangabe) Übersetzungen rücken nach hinten. Was vor 1913 erschien,
+kennt die DNB nicht; hier hilft nur Open Library, und auch die hat nicht jede Ausgabe.
+
 Ob eine Quelle in deinem Browser funktioniert, zeigt die Prüfseite
 `https://hfpvhrmbfw-alt.github.io/A-Look-at-my-Books/cors-check.html`. Rot markierte Quellen
 in der App unter *Einstellungen* → *Metadaten-Suche* abschalten.

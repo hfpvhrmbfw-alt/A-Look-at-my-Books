@@ -250,5 +250,68 @@ test('lookup: besondere Ausgabe wird zusätzlich gezielt gesucht und als weniger
   assert.equal(r.special.special, true);
   assert.ok(r.editions.length >= 1);
   assert.ok(r.editions.every((e) => e.uncertain));
-  assert.ok(fetch.calls.some((u) => decodeURIComponent(u).includes('jhr=1969')));
+  assert.ok(fetch.calls.some((u) => decodeURIComponent(u).includes('jhr within "1964 1974"')));
+});
+
+/* ---------- Alte Ausgaben ---------- */
+
+test('Titelvergleich: Bandangaben in Ziffern oder römisch, Namen in beiden Reihenfolgen', () => {
+  assert.equal(Enrich.titleKey('Winnetou. 1. Band'), 'winnetou 1');
+  assert.ok(Enrich.similarTitle('Werke. Bd. 7 Winnetou : Bd. 1', 'Winnetou I'));
+  assert.ok(Enrich.similarTitle('Winnetou', 'Winnetou I'));
+  assert.ok(Enrich.similarTitle('Winnetou der Rote Gentleman. 1. Band', 'Winnetou I'));
+  assert.ok(!Enrich.similarTitle('Winnetou II', 'Winnetou I'));
+  assert.ok(Enrich.similarName('May, Karl', 'Karl May'));
+  assert.ok(Enrich.similarName('Thomas Mann', 'Mann'));
+  assert.ok(!Enrich.similarName('Karl May', 'Thomas Mann'));
+  assert.equal(Enrich.baseTitle('Old Surehand II'), 'Old Surehand');
+  assert.equal(Enrich.baseTitle('Winnetou 1. Band'), 'Winnetou');
+  assert.equal(Enrich.baseTitle('Louis XIV'), 'Louis XIV');
+  assert.equal(Enrich.baseTitle('1984'), '1984');
+});
+
+test('Sortierung: ein anderes Buch desselben Verlags steht nicht vor dem gesuchten', () => {
+  const mk = (title, publisher, year) => ({
+    source: 'dnb', sourceId: title + year, uncertain: false, coverUrl: '',
+    work: { title, authors: ['May, Karl'] }, edition: { publisher, year },
+  });
+  const ranked = Enrich.rankEditions(Enrich.mergeCandidates([
+    mk('Blutsbrüder', 'Karl-May-Verlag', 2026),
+    mk('Winnetou I', 'epubli', 2026),
+    mk('Winnetou. 1. Band', 'Karl-May-Verl', 1951),
+  ]), { title: 'Winnetou I', author: 'Karl May', publisher: 'Karl-May-Verlag', year: 1952 });
+  assert.equal(ranked[0].work.title.value, 'Winnetou. 1. Band');
+  assert.deepEqual(ranked[0].match.reasons, ['Titel', 'Autor:in', 'Verlag']);
+  assert.equal(ranked[2].work.title.value, 'Blutsbrüder');
+});
+
+test('lookup mit Jahr: gezielte Suche im Zeitraum bei DNB und Open Library, Titel ohne Band', async () => {
+  const olSearch = { docs: [{ key: '/works/OL83012W', title: 'Winnetou', author_name: ['Karl May'],
+    editions: { docs: [{ key: '/books/OL26466639M' }] } }] };
+  const olEdition = { key: '/books/OL26466639M', title: 'Winnetou I', publishers: ['Karl-May-Verlag'], publish_date: '1951', number_of_pages: 560 };
+  const fetch = mockFetch([
+    ['services.dnb.de', fixture('dnb-translation.xml')],
+    ['openlibrary.org/search.json', JSON.stringify(olSearch)],
+    ['openlibrary.org/books/OL26466639M.json', JSON.stringify(olEdition)],
+    ['openlibrary.org/works/', JSON.stringify({ entries: [] })],
+  ]);
+  const r = await Enrich.lookup({ title: 'Winnetou I', author: 'Karl May', publisher: 'Karl-May-Verlag', year: 1952 }, { fetch, sources: ['dnb', 'openlibrary'] });
+  const urls = fetch.calls.map((u) => decodeURIComponent(u));
+  assert.ok(urls.some((u) => u.includes('tit="Winnetou"') && u.includes('jhr within "1947 1957"') && u.includes('maximumRecords=50')));
+  assert.ok(urls.some((u) => u.includes('publish_year:[1947 TO 1957]') && u.includes('title=Winnetou&')));
+  const top = r.editions[0];
+  assert.equal(top.edition.publisher.value, 'Karl-May-Verlag');
+  assert.equal(top.edition.year.value, 1951);
+  assert.equal(top.edition.pages.value, 560);
+  assert.ok(top.uncertain, 'vor 1970: weniger sicher');
+});
+
+test('Sortierung: ohne eigene Sprachangabe stehen deutsche Ausgaben vor Übersetzungen', () => {
+  const mk = (publisher, language) => ({
+    source: 'dnb', sourceId: publisher, uncertain: false, coverUrl: '',
+    work: { title: 'Kairos', authors: ['Jenny Erpenbeck'] }, edition: { publisher, year: 2024, language },
+  });
+  const groups = Enrich.mergeCandidates([mk('Tammi', 'Finnisch'), mk('Penguin Verlag', 'Deutsch')]);
+  assert.equal(Enrich.rankEditions(groups, { title: 'Kairos' })[0].edition.publisher.value, 'Penguin Verlag');
+  assert.equal(Enrich.rankEditions(groups, { title: 'Kairos', language: 'Finnisch' })[0].edition.publisher.value, 'Tammi');
 });
