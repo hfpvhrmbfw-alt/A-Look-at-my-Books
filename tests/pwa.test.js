@@ -26,8 +26,8 @@ test('alle App-Dateien gibt es wirklich', () => {
 test('alles, was index.html und das Manifest laden, liegt im Offline-Cache', () => {
   const needed = [...localRefs(html), ...manifest.icons.map((i) => i.src)];
   for (const f of needed) assert.ok(Sw.APP_FILES.includes(f), `${f} fehlt in APP_FILES (sw.js)`);
-  for (const dir of ['js', 'css']) {
-    for (const f of fs.readdirSync(path.join(root, dir))) {
+  for (const dir of ['js', 'css', 'fonts']) {
+    for (const f of fs.readdirSync(path.join(root, dir)).filter((f) => !f.endsWith('.txt'))) {
       assert.ok(Sw.APP_FILES.includes(`${dir}/${f}`), `${dir}/${f} fehlt in APP_FILES (sw.js)`);
     }
   }
@@ -54,6 +54,18 @@ test('Cache-Name trägt Version und Präfix; aufgeräumt werden nur eigene alte 
   assert.equal(Sw.APP_CACHE, `buecher-tracker-app-v${Sw.VERSION}`);
   assert.equal(Sw.isStaleCache('buecher-tracker-app-v0'), true);
   assert.equal(Sw.isStaleCache(Sw.APP_CACHE), false);
-  assert.equal(Sw.isStaleCache(Sw.FONT_CACHE), false);
+  assert.equal(Sw.isStaleCache('buecher-tracker-fonts'), true); // früherer Google-Fonts-Cache wird aufgeräumt
   assert.equal(Sw.isStaleCache('andere-app-v1'), false);
+});
+
+test('Schriften kommen aus dem Ordner fonts/, nicht von Google Fonts', () => {
+  for (const f of ['index.html', 'css/tokens-porto.css', 'css/components.css', 'css/porto-formen.css', 'css/porto-seiten.css', 'css/fonts.css']) {
+    assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(read(f)), `${f} lädt Schriften von Google (nach einem Porto-Update die @import-Zeile wieder durch fonts.css ersetzen)`);
+  }
+  assert.match(read('css/tokens-porto.css'), /@import url\("fonts\.css"\)/);
+  const css = read('css/fonts.css');
+  for (const m of css.matchAll(/url\(\.\.\/(fonts\/[^)]+)\)/g)) {
+    assert.ok(fs.existsSync(path.join(root, m[1])), `${m[1]} fehlt`);
+    assert.ok(Sw.APP_FILES.includes(m[1]), `${m[1]} fehlt in APP_FILES (sw.js)`);
+  }
 });

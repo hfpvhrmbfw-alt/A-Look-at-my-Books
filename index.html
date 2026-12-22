@@ -17,9 +17,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <!-- Stil Porto: Tokens (Farben, Schriften, Formen) und Bausteine. Die Schriften (Source Serif 4,
-       IBM Plex Sans, IBM Plex Mono) lädt tokens-porto.css von Google Fonts; ohne Internet greifen Georgia und die Systemschrift. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+       IBM Plex Sans, IBM Plex Mono) liegen im Ordner fonts/ und kommen über css/fonts.css,
+       das tokens-porto.css einbindet. Kein Aufruf bei Google Fonts. -->
   <link rel="stylesheet" href="css/tokens-porto.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/porto-formen.css">
@@ -31,7 +30,7 @@
   <!--
     Bücher-Tracker mit Leseliste
     ============================
-    Ohne Build: einfach im Browser öffnen. Einzige externe Quelle sind die Schriften (Google Fonts).
+    Ohne Build: einfach im Browser öffnen. Keine externen Quellen außer der Metadaten-Suche.
     - Daten werden im Browser per localStorage gespeichert (nur auf diesem Gerät/Browser).
     - Datenmodell: Werk, Ausgabe, Leseeintrag (js/model.js); ISBN-Logik in js/isbn.js.
       Die reinen Logik-Dateien sind mit "npm test" (node --test) getestet.

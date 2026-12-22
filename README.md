@@ -49,6 +49,14 @@ Alles funktioniert, nur der Offline-Modus nicht (der braucht eine `http(s)`-Adre
 Eine Schritt-für-Schritt-Anleitung für die Veröffentlichung über GitHub Pages steht in
 [ANLEITUNG.md](ANLEITUNG.md).
 
+## Schriften
+
+Source Serif 4, IBM Plex Sans und IBM Plex Mono liegen im Ordner `fonts/` (SIL Open Font License,
+siehe `fonts/OFL-*.txt`) und kommen über `css/fonts.css`. Die App ruft dafür nichts bei Google auf.
+`css/tokens-porto.css` ist bis auf eine Zeile unverändert aus dem Porto-Paket: Die `@import`-Zeile
+für Google Fonts ist durch `@import url("fonts.css");` ersetzt. Nach einem Porto-Update diese Zeile
+wieder so ersetzen; `npm test` meldet es, falls es vergessen wurde.
+
 ## Updates ausrollen
 
 Der Service Worker (`sw.js`) speichert alle App-Dateien in einem Cache mit Versionsnummer.
