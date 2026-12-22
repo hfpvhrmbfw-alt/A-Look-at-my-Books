@@ -2028,6 +2028,118 @@ function setFormValue(scope, field, value) {
 }
 
 /** Startet die Suche mit den Angaben aus dem Formular und öffnet den Vorschlags-Dialog. */
+/* ====================================================================
+   ISBN scannen (Kamera). Lesen in js/barcode.js; wo der Browser einen eigenen
+   Strichcode-Leser hat (BarcodeDetector, z. B. Chrome auf Android), wird der zuerst gefragt.
+   ==================================================================== */
+
+const scan = { stream: null, timer: null, last: null, hits: 0, detector: null, canvas: null };
+const canScan = Boolean(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+$('scanBtn').hidden = !canScan;
+
+async function openScanner() {
+  const hint = $('scanHint');
+  hint.textContent = 'Strichcode auf der Rückseite waagerecht in den Rahmen halten.';
+  hint.classList.remove('bad');
+  $('scanView').classList.remove('scan-found');
+  if (!$('scanDialog').open) $('scanDialog').showModal();
+  scan.last = null;
+  scan.hits = 0;
+  try {
+    scan.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+  } catch (err) {
+    hint.classList.add('bad');
+    hint.textContent = err && err.name === 'NotAllowedError'
+      ? 'Kein Zugriff auf die Kamera. Erlaube ihn (iPhone: Einstellungen → Safari → Kamera) und versuche es erneut.'
+      : 'Die Kamera ließ sich nicht starten. Du kannst die ISBN auch eintippen.';
+    return;
+  }
+  if (!$('scanDialog').open) { stopScanner(); return; } // inzwischen geschlossen
+  const video = $('scanVideo');
+  video.srcObject = scan.stream;
+  video.onloadedmetadata = () => {
+    if (video.videoWidth && video.videoHeight) $('scanView').style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+  };
+  try { await video.play(); } catch (err) { /* startet mit autoplay */ }
+  if (!scan.detector && 'BarcodeDetector' in window) {
+    try {
+      const formats = await window.BarcodeDetector.getSupportedFormats();
+      if (formats.includes('ean_13')) scan.detector = new window.BarcodeDetector({ formats: ['ean_13'] });
+    } catch (err) { /* dann eben selbst lesen */ }
+  }
+  scanTick();
+}
+
+function scanTick() {
+  scan.timer = setTimeout(async () => {
+    if (!scan.stream) return;
+    const code = await readScanFrame();
+    if (code) {
+      scan.hits = code === scan.last ? scan.hits + 1 : 1;
+      scan.last = code;
+      // Eigener Leser: zweimal dieselbe Nummer, damit kein Zufallstreffer durchrutscht
+      if (scan.hits >= (scan.detector ? 1 : 2)) { scanFound(code); return; }
+    }
+    scanTick();
+  }, 110);
+}
+
+/** Liest den Bereich im Rahmen (90 % breit, 35 % hoch, mittig) aus dem aktuellen Kamerabild. */
+async function readScanFrame() {
+  const video = $('scanVideo');
+  if (video.readyState < 2 || !video.videoWidth) return null;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const sw = Math.round(vw * 0.9), sh = Math.round(vh * 0.35);
+  const k = Math.min(1, 1280 / sw);
+  if (!scan.canvas) scan.canvas = document.createElement('canvas');
+  const c = scan.canvas;
+  c.width = Math.round(sw * k);
+  c.height = Math.round(sh * k);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+  if (scan.detector) {
+    try {
+      const found = (await scan.detector.detect(c)).map((b) => b.rawValue).find((v) => Barcode.checksumOk(v));
+      if (found) return found;
+    } catch (err) { /* weiter mit dem eigenen Leser */ }
+  }
+  return Barcode.scan(ctx.getImageData(0, 0, c.width, c.height));
+}
+
+function stopScanner() {
+  clearTimeout(scan.timer);
+  scan.timer = null;
+  if (scan.stream) scan.stream.getTracks().forEach((t) => t.stop());
+  scan.stream = null;
+  $('scanVideo').srcObject = null;
+}
+
+function scanFound(code) {
+  stopScanner();
+  $('scanView').classList.add('scan-found');
+  if (!/^97[89]/.test(code)) {
+    // EAN eines anderen Produkts (oder der Preis-Strichcode): weiter versuchen lassen
+    $('scanHint').classList.add('bad');
+    $('scanHint').textContent = `${code} ist keine ISBN. Bitte den Strichcode mit 978 oder 979 scannen.`;
+    setTimeout(() => { if ($('scanDialog').open) openScanner(); }, 1600);
+    return;
+  }
+  $('scanDialog').close();
+  els.isbn.value = code;
+  showIsbnHint(els.isbn, els.isbnHint);
+  startEnrichment();
+}
+
+$('scanBtn').addEventListener('click', openScanner);
+$('scanCloseBtn').addEventListener('click', () => $('scanDialog').close());
+$('scanDialog').addEventListener('close', stopScanner);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && $('scanDialog').open) $('scanDialog').close();
+});
+
 async function startEnrichment() {
   const query = takeTitleFromSearch(); // Titel oben: danach suchen
   const cur = formCurrent();

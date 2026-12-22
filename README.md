@@ -21,6 +21,9 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Metadaten-Suche** über ISBN oder Titel + Autor:in bei der Deutschen Nationalbibliothek, Google Books
   und Open Library. Vorschläge werden feldweise angezeigt (neu / abweichend / identisch) und nur mit
   Bestätigung übernommen; die Herkunft jedes Feldes wird gespeichert. Cover werden lokal gespeichert.
+- **ISBN scannen**: Im Dialog „Buch hinzufügen“ öffnet das Strichcode-Symbol die Kamera. Der Strichcode
+  auf der Rückseite wird ohne fremde Bibliothek gelesen (`js/barcode.js`), danach startet die Suche.
+  Die App fragt dafür einmal nach der Kamera; auf dem iPhone lässt sich das unter Einstellungen → Safari → Kamera ändern.
 - **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle). Auf dem iPhone öffnet
   „Export JSON“ das Teilen-Menü, z. B. für „In Dateien sichern“ → iCloud Drive.
 - **Nochmal lesen** (Detailseite eines gelesenen oder abgebrochenen Buchs): Der bisherige Durchgang
