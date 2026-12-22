@@ -90,7 +90,8 @@ mit denselben Namen und Größen ablegen:
 | `apple-touch-icon-180.png` | 180 × 180 | iPhone; ohne Transparenz, iOS rundet die Ecken selbst |
 
 Danach die Version in `sw.js` erhöhen. Auf dem iPhone übernimmt iOS ein neues Icon erst,
-wenn die App vom Home-Bildschirm entfernt und neu hinzugefügt wird (vorher exportieren!).
+wenn die App vom Home-Bildschirm entfernt und neu hinzugefügt wird. Dabei kann iOS die Bücher
+löschen: vorher *Export JSON*, prüfen, dass die Datei in iCloud Drive liegt, danach die Sicherung importieren.
 
 ## Wo liegen die Daten?
 
