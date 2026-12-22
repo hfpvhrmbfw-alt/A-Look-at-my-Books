@@ -879,17 +879,65 @@ function nowTicket(book) {
   const foot = el('div', 'now-foot');
   const progressBox = progressElement(entry);
   if (progressBox) foot.appendChild(progressBox);
-  const pBtn = el('button', 'btn btn-primary', 'Fortschritt');
-  pBtn.type = 'button';
-  pBtn.dataset.action = 'progress';
-  pBtn.dataset.id = book.id;
-  foot.appendChild(pBtn);
+  const unit = quickUnit(entry);
+  if (unit) {
+    // Schnell eintragen: Seite (oder Prozent) tippen, fertig. "…" öffnet den ausführlichen Dialog.
+    const form = el('form', 'quick-progress');
+    form.dataset.id = book.id;
+    form.dataset.unit = unit;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.min = '0';
+    if (unit === 'percent') input.max = '100';
+    input.name = 'value';
+    input.placeholder = unit === 'percent' ? '%' : 'Seite';
+    input.setAttribute('aria-label', unit === 'percent' ? `Neuer Stand in Prozent für ${book.title}` : `Neue Seite für ${book.title}`);
+    input.enterKeyHint = 'done';
+    const ok = el('button', 'btn btn-primary', 'Eintragen');
+    ok.type = 'submit';
+    const more = el('button', 'iconbtn quick-more');
+    more.type = 'button';
+    more.dataset.action = 'progress';
+    more.dataset.id = book.id;
+    more.setAttribute('aria-label', 'Fortschritt ausführlich eintragen');
+    more.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>';
+    form.append(input, ok, more);
+    foot.appendChild(form);
+  } else {
+    const pBtn = el('button', 'btn btn-primary', 'Fortschritt');
+    pBtn.type = 'button';
+    pBtn.dataset.action = 'progress';
+    pBtn.dataset.id = book.id;
+    foot.appendChild(pBtn);
+  }
   content.appendChild(foot);
   const stub = el('div', 'ticket-stub', pct != null ? `${Math.round(pct)} % gelesen` : 'Lese gerade');
   stub.setAttribute('aria-hidden', 'true');
   body.append(content, stub);
   li.appendChild(body);
   return li;
+}
+
+/** Einheit fürs schnelle Eintragen: wie im Dialog; bei Kapiteln (braucht mehr Angaben) keine. */
+function quickUnit(entry) {
+  const p = entry.progress;
+  const used = p.log.length || p.page != null || p.percent != null || p.chapter != null;
+  const unit = used ? p.unit : (readingFormat(entry) === 'ebook' && !totalPagesOf(entry) ? 'percent' : 'page');
+  return unit === 'page' || unit === 'percent' ? unit : null;
+}
+
+/** Schnell eingetragener Stand von der Abrisskarte "Lese gerade". */
+function quickProgress(form) {
+  const entry = state.entries.find((e) => e.id === form.dataset.id);
+  const input = form.elements.value;
+  if (!entry || input.value === '' || !(Number(input.value) >= 0)) { input.focus(); return; }
+  const unit = form.dataset.unit;
+  Progress.record(entry.progress, { unit, value: Number(input.value), date: Progress.today() }, totalPagesOf(entry));
+  saveState();
+  input.blur();
+  render();
+  showToast(unit === 'percent' ? `${Math.round(Number(input.value))} % eingetragen` : `Seite ${Math.round(Number(input.value))} eingetragen`);
 }
 
 /** Wie viele Bücher wurden im laufenden Jahr gelesen (Enddatum in diesem Jahr)? */
@@ -2435,9 +2483,16 @@ function stampAsRead(book) {
 }
 
 // Regal: Antippen einer Marke oder der Abrisskarte öffnet die Detailseite, Knöpfe führen ihre Aktion aus
+els.list.addEventListener('submit', (e) => {
+  const form = e.target.closest('.quick-progress');
+  if (!form) return;
+  e.preventDefault();
+  quickProgress(form);
+});
 els.list.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
   if (btn) { runBookAction(btn.dataset.action, btn.dataset.id); return; }
+  if (e.target.closest('.quick-progress')) return; // Tippen ins Eingabefeld öffnet nicht die Detailseite
   const target = e.target.closest('[data-open]');
   if (target) runBookAction('open', target.dataset.open);
 });

@@ -17,6 +17,7 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Score** aus Priorität, Vorfreude, Zeitdruck, Aufwand und Stimmung; Gewichte unter *Einstellungen* einstellbar.
   Sortierung nach Score, Titel, Autor:in, Seiten, Datum oder Format; „Als Nächstes“ mit ↑/↓ ordnen.
 - **Lesefortschritt** als Seite, Prozent oder Kapitel, mit Verlauf, Fortschrittsbalken und grober Restdauer.
+  Auf der Karte „Lese gerade“ reicht es, die Seite einzutippen und „Eintragen“ zu drücken; „…“ öffnet den ausführlichen Dialog.
 - **Metadaten-Suche** über ISBN oder Titel + Autor:in bei der Deutschen Nationalbibliothek, Google Books
   und Open Library. Vorschläge werden feldweise angezeigt (neu / abweichend / identisch) und nur mit
   Bestätigung übernommen; die Herkunft jedes Feldes wird gespeichert. Cover werden lokal gespeichert.
