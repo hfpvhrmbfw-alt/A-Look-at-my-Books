@@ -13,7 +13,7 @@
 'use strict';
 
 const STORAGE_KEY = Model.KEYS.v2;
-const LAST_EXPORT_KEY = 'buecher-tracker.lastExport';          // Datum des letzten JSON-Exports
+const LAST_EXPORT_KEY = Backup.KEYS.lastExport;   // Datum des letzten JSON-Exports (ISO-Zeitstempel)
 const BEFORE_RESTORE_KEY = 'buecher-tracker.v2.vorWiederherstellung'; // Stand vor "Backup wiederherstellen"
 const STATUSES = Model.STATUSES;
 
@@ -901,6 +901,7 @@ function readThisYear() {
 /** Zeichnet das Regal: Filter, Zähler, Gruppen, Abrisskarte und Marken. */
 function renderRegal() {
   renderFilters();
+  renderBackupNote();
   const year = new Date().getFullYear();
   $('yearLabel').textContent = `Lesejahr ${year}`;
   $('readYearHint').textContent = `gelesen ${year}`;
@@ -1267,6 +1268,19 @@ function renderStats() {
   }));
   showBarTip(current);
   $('barAxis').replaceChildren(...p.axis.map((a) => el('span', null, a)));
+
+  // Leerer Zeitraum: erklären und (beim aktuellen Buch) direkt zum Eintragen anbieten
+  const emptyBox = $('statEmpty');
+  emptyBox.hidden = p.total > 0;
+  if (!p.total) {
+    const span = { week: 'dieser Woche', month: 'diesem Monat', year: 'diesem Jahr' }[statPeriod];
+    $('statEmptyText').textContent = `Noch keine Seiten in ${span}. Trag beim Lesen deinen Stand ein, dann wächst hier dein Diagramm.`;
+    const reading = allBooks().filter((b) => b.status === 'reading')
+      .sort((a, b) => (Progress.lastReadAt(b.entry.progress) || '').localeCompare(Progress.lastReadAt(a.entry.progress) || ''))[0];
+    const btn = $('statProgressBtn');
+    btn.hidden = !reading;
+    if (reading) btn.dataset.id = reading.id;
+  }
 
   // Lesetempo übers Jahr
   const t = Stats.tempo(byDay, today);
@@ -2369,6 +2383,7 @@ function barAt(e) {
   const node = document.elementFromPoint(e.clientX, e.clientY);
   return node && node.closest && node.closest('#bars i');
 }
+$('statProgressBtn').addEventListener('click', (e) => runBookAction('progress', e.currentTarget.dataset.id));
 $('bars').addEventListener('pointerdown', (e) => { const n = barAt(e); if (n) showBarTip(Number(n.dataset.k)); });
 $('bars').addEventListener('pointermove', (e) => { const n = barAt(e); if (n) showBarTip(Number(n.dataset.k)); });
 
@@ -2592,7 +2607,12 @@ function blobToDataUrl(blob) {
 
 const fileDate = () => Progress.today();
 
-$('exportJsonBtn').addEventListener('click', async () => {
+/**
+ * Sicherung als JSON (mit Covern). Auf Touch-Geräten, die Dateien teilen können (iPhone),
+ * öffnet sich das Teilen-Menü: dort z. B. "In Dateien sichern" → iCloud Drive. Sonst Download.
+ * Gibt true zurück, wenn gesichert wurde (Abbrechen im Teilen-Menü zählt nicht).
+ */
+async function exportBackup() {
   let covers = {};
   try {
     const blobs = await Covers.all();
@@ -2601,10 +2621,57 @@ $('exportJsonBtn').addEventListener('click', async () => {
     console.error('Cover konnten nicht exportiert werden:', err);
     covers = {};
   }
-  const data = Transfer.exportJson(state, covers);
-  download(`buecher-${fileDate()}.json`, JSON.stringify(data, null, 1), 'application/json');
+  const text = JSON.stringify(Transfer.exportJson(state, covers), null, 1);
+  const filename = `buecher-${fileDate()}.json`;
+  let done = false;
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && typeof File === 'function') {
+    const file = new File([text], filename, { type: 'application/json' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Meine Bücher (Sicherung)' });
+        done = true;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false; // im Teilen-Menü abgebrochen
+        console.warn('Teilen nicht möglich, lade stattdessen herunter:', err);
+      }
+    }
+  }
+  if (!done) download(filename, text, 'application/json');
   try { localStorage.setItem(LAST_EXPORT_KEY, new Date().toISOString()); } catch (err) { /* egal */ }
   showBackupStatus();
+  renderBackupNote();
+  return true;
+}
+
+$('exportJsonBtn').addEventListener('click', () => { exportBackup(); });
+
+/* ---------- Erinnerung an die Sicherung (Regal), Regeln in js/backup.js ---------- */
+
+function readKey(key) {
+  try { return localStorage.getItem(key); } catch (err) { return null; }
+}
+
+function renderBackupNote() {
+  const last = readKey(LAST_EXPORT_KEY);
+  const lastDay = last && !Number.isNaN(Date.parse(last)) ? Progress.today(new Date(last)) : null;
+  const r = Backup.reminder({
+    lastExportDay: lastDay,
+    snoozeUntil: readKey(Backup.KEYS.snooze),
+    bookCount: state.entries.length,
+    today: Progress.today(),
+  });
+  $('backupNote').hidden = !r;
+  if (!r) return;
+  $('backupNoteText').textContent = r.kind === 'never'
+    ? 'Noch keine Sicherung. Deine Bücher liegen nur auf diesem Gerät.'
+    : `Letzte Sicherung vor ${r.days} Tagen.`;
+}
+
+$('backupNowBtn').addEventListener('click', () => { exportBackup(); });
+$('backupLaterBtn').addEventListener('click', () => {
+  try { localStorage.setItem(Backup.KEYS.snooze, Backup.snoozeUntil(Progress.today())); } catch (err) { /* egal */ }
+  renderBackupNote();
 });
 
 $('exportCsvBtn').addEventListener('click', () => {

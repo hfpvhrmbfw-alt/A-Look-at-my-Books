@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Bücher">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23E8451C'/><text x='50' y='76' font-family='Georgia,serif' font-weight='700' font-size='72' text-anchor='middle' fill='%23111111'>B</text></svg>">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <!-- Stil Porto: Tokens (Farben, Schriften, Formen) und Bausteine. Die Schriften (Source Serif 4,
        IBM Plex Sans, IBM Plex Mono) lädt tokens-porto.css von Google Fonts; ohne Internet greifen Georgia und die Systemschrift. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -232,6 +232,8 @@
     .spark { overflow: visible; }
     .spark path { vector-effect: non-scaling-stroke; }
     .stat-empty { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+    .stat-empty-box { margin: 4px 0 8px; }
+    .stat-empty-box .btn { margin-top: 10px; }
     .app-dock { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0; z-index: 15; }
     .pillbar .icon { width: 20px; height: 20px; }
     .fab .icon { width: 26px; height: 26px; stroke-width: 2.2; }
@@ -432,6 +434,13 @@
 
     /* Metadaten-Vorschläge */
     .enrich-errors { margin: 0 0 8px; padding-left: 18px; color: var(--err); font-size: 0.85rem; }
+    /* Erinnerung an die Sicherung im Regal */
+    .backup-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; }
+    .backup-note > span:first-child { flex: 1 1 220px; }
+    .backup-note[hidden] { display: none; }
+    .backup-note-btns { display: flex; gap: 8px; }
+    .backup-note .btn { min-height: 40px; }
+    @media (pointer: coarse) { .backup-note .btn { min-height: 44px; } }
     /* Hinweis als kleine Abrisskarte (.note aus porto-formen.css) */
     .enrich-note { background: var(--accent-tint); font-size: 0.9rem; margin: 0 0 12px; }
     .edition-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -579,6 +588,8 @@
       .check, .check-line { min-height: 44px; }
       .toast button { min-height: 44px; padding: 12px 8px; }
       .btn-link { min-height: 44px; }
+      /* Pillen-Umschalter (Leseliste/Archiv/Alle, Woche/Monat/Jahr) und Leiste unten */
+      .pillseg button, .views [role="tab"], .app-dock .pillbar button { min-height: 44px; }
     }
     @media (hover: none) {
       /* Rückmeldung beim Antippen statt "hängenbleibendem" Hover */
@@ -626,7 +637,8 @@
         <button type="button" class="iconbtn" id="searchBtn" aria-label="Suchen" aria-expanded="false" aria-controls="toolbar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         <!-- Design-Schalter: System → Hell → Dunkel; die aktuelle Wahl steht im aria-label -->
         <button type="button" class="iconbtn" id="themeBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" class="icon-fill"/></svg><span class="visually-hidden" id="themeLabel">System</span></button>
-        <button type="button" class="iconbtn" id="settingsBtn" aria-label="Einstellungen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M18 6l-1.8 1.8M7.8 16.2L6 18"/></svg></button>
+        <!-- Zahnrad mit Zähnen (eigenes Symbol der App; das Porto-Zahnrad sieht neben dem Hell/Dunkel-Knopf wie eine Sonne aus) -->
+        <button type="button" class="iconbtn" id="settingsBtn" aria-label="Einstellungen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.69 9.93 L21.02 10.17 L21.02 13.83 L18.69 14.07 L18.19 15.27 L19.67 17.08 L17.08 19.67 L15.27 18.19 L14.07 18.69 L13.83 21.02 L10.17 21.02 L9.93 18.69 L8.73 18.19 L6.92 19.67 L4.33 17.08 L5.81 15.27 L5.31 14.07 L2.98 13.83 L2.98 10.17 L5.31 9.93 L5.81 8.73 L4.33 6.92 L6.92 4.33 L8.73 5.81 L9.93 5.31 L10.17 2.98 L13.83 2.98 L14.07 5.31 L15.27 5.81 L17.08 4.33 L19.67 6.92 L18.19 8.73Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </span>
     </div>
   </header>
@@ -638,6 +650,15 @@
     <div class="p-top">
       <h1 class="p-title">Regal</h1>
       <div class="n"><div class="p-hint" id="readYearHint">gelesen</div><b class="bigstat" id="readCount">0</b></div>
+    </div>
+
+    <!-- Erinnerung an die Sicherung (Logik in js/backup.js): erscheint nach 30 Tagen ohne Export -->
+    <div class="note backup-note" id="backupNote" role="status" hidden>
+      <span id="backupNoteText"></span>
+      <span class="backup-note-btns">
+        <button type="button" class="btn btn-primary" id="backupNowBtn">Jetzt sichern</button>
+        <button type="button" class="btn" id="backupLaterBtn">Später</button>
+      </span>
     </div>
 
     <!-- Ansicht: offene Bücher (Leseliste), Archiv (Gelesen/Abgebrochen) oder alle -->
@@ -717,6 +738,11 @@
     <div class="statrow"><div><div class="p-hint" id="periodLabel">gelesene Seiten</div><b class="bigstat" id="pagesTotal">0</b></div><span class="tipv" id="barTip" aria-live="polite"></span></div>
     <div class="hairbars" id="bars" role="img" style="--hair-h:110px"></div>
     <div class="axis" id="barAxis"></div>
+    <!-- Leerer Zeitraum: kurz erklären, woher die Zahlen kommen -->
+    <div class="stat-empty-box" id="statEmpty" hidden>
+      <p class="stat-empty" id="statEmptyText"></p>
+      <button type="button" class="btn btn-primary" id="statProgressBtn" data-action="progress" hidden>Fortschritt eintragen</button>
+    </div>
     <div class="p-hint tempo-hint" id="tempoHint">Lesetempo, Seiten je Tag</div>
     <svg class="spark" id="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="axis" aria-hidden="true"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
@@ -1007,6 +1033,7 @@
   <script src="js/enrich.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/transfer.js"></script>
+  <script src="js/backup.js"></script>
   <script src="js/app.js"></script>
   <script src="js/mobile.js"></script>
 </body>

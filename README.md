@@ -20,7 +20,10 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Metadaten-Suche** über ISBN oder Titel + Autor:in bei der Deutschen Nationalbibliothek, Google Books
   und Open Library. Vorschläge werden feldweise angezeigt (neu / abweichend / identisch) und nur mit
   Bestätigung übernommen; die Herkunft jedes Feldes wird gespeichert. Cover werden lokal gespeichert.
-- **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle).
+- **Import/Export** als JSON (vollständig, inkl. Cover) und CSV (Tabelle). Auf dem iPhone öffnet
+  „Export JSON“ das Teilen-Menü, z. B. für „In Dateien sichern“ → iCloud Drive.
+- **Erinnerung an die Sicherung**: Ist der letzte Export länger als 30 Tage her (oder gab es bei
+  mindestens 5 Büchern noch keinen), erscheint im Regal ein Hinweis. „Später“ pausiert ihn 7 Tage.
 
 ## Als App auf dem iPhone
 
