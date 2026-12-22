@@ -978,6 +978,7 @@ function renderRegal() {
   if (activeFolder) $('folderName').textContent = activeFolder.title;
 
   const list = visibleBooks();
+  $('sizer').hidden = !list.length;
   els.list.innerHTML = '';
   for (const group of groupedBooks(list)) {
     if (group.title) {
@@ -1011,6 +1012,113 @@ function renderRegal() {
     els.empty.hidden = true;
   }
 }
+
+/* ---------- Größenregler im Regal, Rechnung in js/shelfsize.js ---------- */
+const SHELF_MS = 600;   // so lange gleiten die Marken an ihren neuen Platz
+const sizeRange = $('sizeRange');
+let shelfSize = ShelfSize.load(localStorage);   // Reglerstellung, null = noch nie verstellt
+let shelfCols = 0;
+let shelfTimer = 0;
+
+/** Stellt Regler und Raster auf die gewählte Größe, ohne Bewegung. */
+function layoutShelf() {
+  const width = els.list.clientWidth;
+  if (!width) return;
+  shelfCols = ShelfSize.colsFor(shelfSize, width);
+  const { gapX, gapY, density } = ShelfSize.layout(shelfCols, width);
+  els.list.style.setProperty('--cols', shelfCols);
+  els.list.style.setProperty('--gap-x', `${gapX}px`);
+  els.list.style.setProperty('--gap-y', `${gapY}px`);
+  els.list.dataset.density = density;
+  sizeRange.value = shelfSize ?? ShelfSize.valueFor(shelfCols, width);
+  sizeRange.style.setProperty('--fill', `${sizeRange.value / ShelfSize.MAX * 100}%`);
+  sizeRange.setAttribute('aria-valuetext', `${shelfCols} Spalten`);
+  $('sizeOut').textContent = `${shelfCols} Spalten`;
+}
+
+/** Marke, die beim Größenwechsel stehen bleibt: die oberste sichtbare, sobald der Regler weggescrollt ist. */
+function shelfAnchor() {
+  if ($('sizer').getBoundingClientRect().bottom >= 0) return null;
+  return [...els.list.querySelectorAll('.shelf-item')].find((li) => li.getBoundingClientRect().bottom > 0) || null;
+}
+
+/** Neue Reglerstellung. Wechselt die Spaltenzahl, gleiten die Marken vom alten an den neuen Platz. */
+function resizeShelf(value, anchor = shelfAnchor()) {
+  shelfSize = Math.min(ShelfSize.MAX, Math.max(0, Math.round(value)));
+  if (ShelfSize.colsFor(shelfSize, els.list.clientWidth) === shelfCols) { layoutShelf(); return; }
+
+  const items = [...els.list.children];
+  // Auch mitten in einer Bewegung: von dort weiter, wo die Marken gerade zu sehen sind
+  const before = items.map((li) => li.getBoundingClientRect());
+  items.forEach((li) => li.getAnimations().forEach((a) => a.cancel()));
+  layoutShelf();
+  if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before[items.indexOf(anchor)].top);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const visible = (r) => r.bottom > 0 && r.top < window.innerHeight;
+  const after = items.map((li) => li.getBoundingClientRect());
+  items.forEach((li, i) => {
+    const a = before[i];
+    const b = after[i];
+    if (!visible(a) && !visible(b)) return;
+    li.animate(
+      [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }],
+      { duration: SHELF_MS, easing: 'cubic-bezier(.32,.72,0,1)' });
+  });
+  els.list.classList.add('moving');
+  clearTimeout(shelfTimer);
+  shelfTimer = setTimeout(() => els.list.classList.remove('moving'), SHELF_MS * .7);
+}
+
+const saveShelfSize = () => ShelfSize.save(localStorage, shelfSize);
+/** Größe über die Spaltenzahl setzen (Knöpfe und Zwei-Finger-Geste, dort auch Zwischenwerte). */
+const setShelfCols = (cols, anchor) => resizeShelf(ShelfSize.valueFor(cols, els.list.clientWidth), anchor);
+
+sizeRange.addEventListener('input', () => resizeShelf(Number(sizeRange.value)));
+sizeRange.addEventListener('change', saveShelfSize);
+sizeRange.addEventListener('keydown', (e) => {
+  // Pfeiltasten: eine Spalte weiter statt eines Tausendstels
+  const step = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  setShelfCols(shelfCols + step);
+  saveShelfSize();
+});
+$('sizeSmaller').addEventListener('click', () => { setShelfCols(shelfCols + 1); saveShelfSize(); });
+$('sizeBigger').addEventListener('click', () => { setShelfCols(shelfCols - 1); saveShelfSize(); });
+window.addEventListener('resize', layoutShelf);
+
+// Zwei Finger im Regal: Die Marken wachsen und schrumpfen im selben Verhältnis wie der Fingerabstand
+let pinch = null;
+const fingerGap = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+els.list.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 2) return;
+  e.preventDefault();
+  pinch = { gap: fingerGap(e.touches), cols: shelfCols, anchor: shelfAnchor() };
+}, { passive: false });
+els.list.addEventListener('touchmove', (e) => {
+  if (!pinch || e.touches.length !== 2) return;
+  if (e.cancelable) e.preventDefault();
+  setShelfCols(pinch.cols * pinch.gap / Math.max(1, fingerGap(e.touches)), pinch.anchor);
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel']) {
+  els.list.addEventListener(type, () => { if (pinch) { pinch = null; saveShelfSize(); } });
+}
+// Trackpad: Safari meldet gesture-Ereignisse (auf dem iPhone zusätzlich zu touch, dort nur Seitenzoom verhindern),
+// Chrome und Firefox ein Mausrad mit Strg
+let gesture = null;
+els.list.addEventListener('gesturestart', (e) => { e.preventDefault(); gesture = { cols: shelfCols, anchor: shelfAnchor() }; });
+els.list.addEventListener('gesturechange', (e) => {
+  e.preventDefault();
+  if (!pinch) setShelfCols(gesture.cols / e.scale, gesture.anchor);
+});
+els.list.addEventListener('gestureend', (e) => { e.preventDefault(); saveShelfSize(); });
+els.list.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  resizeShelf(Number(sizeRange.value) - e.deltaY * 6);
+  saveShelfSize();
+}, { passive: false });
 
 /* ---------- Detailseite ---------- */
 
@@ -1532,6 +1640,7 @@ function showRoute({ slide = false } = {}) {
     b.querySelector('.lbl').classList.toggle('off', b.dataset.go !== area);
   });
   movePillGlow();
+  if (currentRoute.view === 'regal') layoutShelf();   // ausgeblendet hat das Regal keine Breite
   // Beim Blattwechsel läuft das mitten in der View Transition, also unsichtbar
   if (changed) window.scrollTo(0, 0);
 }
