@@ -155,6 +155,18 @@ gespeicherten Antworten (`tests/fixtures/`) nachgebildet.
 npm test        # oder: node --test
 ```
 
+Dazu kommt ein **Rauchtest der Oberfläche** (`e2e/rauchtest.js`): Er startet die App in Chromium in
+iPhone-Größe, legt zwei Bücher an, trägt eine Seite ein, sichert als JSON, stellt die Sicherung
+auf einem leeren „Gerät“ wieder her und startet die App offline. Fehler in der Konsole lassen ihn
+scheitern. Dafür braucht es Playwright, aber nur als Werkzeug für den Test; die App selbst lädt nichts davon.
+
+```
+npm ci && npx playwright install chromium   # einmalig
+npm run rauchtest
+```
+
+Beides läuft auf GitHub bei jedem Pull Request automatisch (`.github/workflows/test.yml`).
+
 ## Aufbau
 
 | Datei | Inhalt |

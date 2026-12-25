@@ -1,6 +1,7 @@
 # Läuft bei jedem Pull Request und nach jedem Merge auf main.
 #  1. npm test: alle Tests (Node bringt den Testrunner mit, nichts zu installieren)
 #  2. nur bei Pull Requests: Wurden App-Dateien geändert, muss VERSION in sw.js steigen.
+#  3. Rauchtest: App im Browser starten, Buch anlegen, Fortschritt, Sichern, Offline-Start.
 name: Tests
 
 on:
@@ -28,3 +29,17 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/check-sw-version.js "origin/$BASE_REF"
+
+  # Rauchtest: die App einmal im echten Browser durchklicken (e2e/rauchtest.js)
+  rauchtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Rauchtest
+        run: npm run rauchtest
