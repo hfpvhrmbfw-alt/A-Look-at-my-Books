@@ -75,6 +75,11 @@ Der Service Worker (`sw.js`) speichert alle App-Dateien in einem Cache mit Versi
    (`npm test` meldet, wenn etwas fehlt).
 4. Hochladen bzw. auf `main` mergen. GitHub Pages braucht danach ein bis zwei Minuten.
 
+Bei jedem Pull Request laufen auf GitHub automatisch alle Tests (`.github/workflows/test.yml`).
+Dabei prüft `scripts/check-sw-version.js`, ob Schritt 2 gemacht wurde: Sind App-Dateien geändert
+und `VERSION` ist gleich geblieben, zeigt der Pull Request ein rotes Kreuz mit der Zahl, auf die
+erhöht werden muss. Lokal geht dieselbe Prüfung mit `node scripts/check-sw-version.js origin/main`.
+
 Beim nächsten Öffnen lädt die App die neue Version im Hintergrund und zeigt oben
 „Neue Version verfügbar · Neu laden“. Nach dem Tippen läuft die neue Version, alte Caches werden gelöscht.
 Die installierte Version steht in den *Einstellungen* ganz unten („App-Version …“).
