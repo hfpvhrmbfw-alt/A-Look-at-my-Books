@@ -1,6 +1,6 @@
 /*
   Filtern, Sortieren und die manuelle "Als Nächstes"-Warteschlange der Leseliste.
-  Arbeitet auf "Buch-Ansichten": { entry, work, editions, … }, siehe bookView() in app.js.
+  Arbeitet auf "Buch-Ansichten": { entry, work, editions, … }, siehe bookView() in app-basis.js.
   Reine Logik ohne DOM (Browser: window.List, Node: require).
 */
 (function (root, factory) {

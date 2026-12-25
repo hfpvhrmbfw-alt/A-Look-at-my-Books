@@ -16,7 +16,7 @@
   Alle Cache-Namen beginnen mit "buecher-tracker-", weil sich alle GitHub-Pages-Seiten
   eines Kontos (NAME.github.io) denselben Speicher teilen. Aufgeräumt werden nur eigene Caches.
 */
-const VERSION = 16;
+const VERSION = 17;
 const PREFIX = 'buecher-tracker-';
 const APP_CACHE = `${PREFIX}app-v${VERSION}`;
 
@@ -60,7 +60,13 @@ const APP_FILES = [
   'js/transfer.js',
   'js/backup.js',
   'js/barcode.js',
-  'js/app.js',
+  'js/app-basis.js',
+  'js/app-regal.js',
+  'js/app-seiten.js',
+  'js/app-formular.js',
+  'js/app-suche.js',
+  'js/app-ereignisse.js',
+  'js/app-einstellungen.js',
   'js/mobile.js',
   'icons/icon-192.png',
   'icons/icon-512.png',

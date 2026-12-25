@@ -38,7 +38,7 @@ test('alle Pfade sind relativ (laufen unter /REPONAME/)', () => {
     ...manifest.icons.map((i) => i.src)]) {
     assert.ok(!p.startsWith('/'), `${p} ist absolut`);
   }
-  assert.match(read('js/app.js'), /serviceWorker\.register\('sw\.js'\)/);
+  assert.match(read('js/app-einstellungen.js'), /serviceWorker\.register\('sw\.js'\)/);
 });
 
 test('Manifest ist installierbar', () => {

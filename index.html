@@ -34,7 +34,7 @@
     - Daten werden im Browser per localStorage gespeichert (nur auf diesem Gerät/Browser).
     - Datenmodell: Werk, Ausgabe, Leseeintrag (js/model.js); ISBN-Logik in js/isbn.js.
       Die reinen Logik-Dateien sind mit "npm test" (node --test) getestet.
-    Aufbau: 1. CSS (Design, auf Basis von css/tokens-porto.css und css/components.css) und 2. HTML (Gerüst) in dieser Datei, 3. Logik in js/app.js
+    Aufbau: 1. CSS (Design, auf Basis von css/tokens-porto.css und css/components.css) und 2. HTML (Gerüst) in dieser Datei, 3. Logik in js/app-*.js (Reihenfolge siehe Skript-Zeilen unten)
   -->
 
   <style>
@@ -299,7 +299,7 @@
 
     /* ---------- Blattwechsel über die Leiste (Regal ↔ Album ↔ Zahlen) ----------
        Die orange Kugel ist ein eigenes Element (.pill-glow), das unter den aktiven Knopf
-       gleitet; js/app.js setzt --glow-x/--glow-w auf die Endlage. Die Beschriftung klappt
+       gleitet; js/app-seiten.js setzt --glow-x/--glow-w auf die Endlage. Die Beschriftung klappt
        mit derselben Kurve und Dauer auf und zu, darum laufen Kugel und Knöpfe gleich. */
     :root { --dur-blatt: 450ms; }
     .app-dock .pillbar { position: relative; isolation: isolate; }
@@ -578,7 +578,7 @@
     }
     /* Leere Hinweis- und Fehlerzeilen nehmen keinen Platz ein */
     #bookForm .field-hint:empty, #bookForm .error:empty { display: none; }
-    /* Notizen starten einzeilig und wachsen beim Tippen (js/app.js: growNotes) */
+    /* Notizen starten einzeilig und wachsen beim Tippen (js/app-ereignisse.js: growNotes) */
     #fNotes { min-height: 46px; resize: none; overflow: hidden; }
     /* Leere Sterne im Dunkelmodus kräftiger, damit man sieht, wo man tippen kann */
     [data-theme="dark"] .star-input button:not(.on) { color: var(--faint); }
@@ -786,7 +786,7 @@
 
   <!-- ====================================================================
        Detailseite (#buch/<id>): ein Buch groß als Marke, Fakten, Stand, Aktionen
-       Inhalt wird per JavaScript gefüllt (renderDetail in js/app.js).
+       Inhalt wird per JavaScript gefüllt (renderDetail in js/app-seiten.js).
        ==================================================================== -->
   <main class="view" id="viewDetail" hidden></main>
 
@@ -836,7 +836,7 @@
 
   <!-- Dialog zum Hinzufügen und Bearbeiten (dasselbe Formular für beides).
        Die einklappbaren Abschnitte (Werk, Ausgaben, Besonderheiten) werden per JavaScript
-       aus den Feldlisten in js/app.js erzeugt. -->
+       aus den Feldlisten in js/app-basis.js erzeugt. -->
   <dialog id="bookDialog" aria-labelledby="dialogTitle">
     <form class="dialog-form" id="bookForm" method="dialog" novalidate>
       <div class="dialog-head">
@@ -877,7 +877,7 @@
         <div class="star-input" id="starInput"></div>
       </fieldset>
 
-      <!-- Datumsfelder je nach Status (siehe paintDates in js/app.js) -->
+      <!-- Datumsfelder je nach Status (siehe paintDates in js/app-formular.js) -->
       <div class="field-row" id="datesRow">
         <div class="field" id="startDateField">
           <label for="fStartDate">Begonnen am</label>
@@ -1163,7 +1163,13 @@
   <script src="js/transfer.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/barcode.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app-basis.js"></script>
+  <script src="js/app-regal.js"></script>
+  <script src="js/app-seiten.js"></script>
+  <script src="js/app-formular.js"></script>
+  <script src="js/app-suche.js"></script>
+  <script src="js/app-ereignisse.js"></script>
+  <script src="js/app-einstellungen.js"></script>
   <script src="js/mobile.js"></script>
 </body>
 </html>
