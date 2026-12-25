@@ -1,8 +1,12 @@
 {
   "name": "a-look-at-my-books",
   "private": true,
-  "description": "Bücher-Tracker ohne Abhängigkeiten; Tests laufen mit dem in Node eingebauten Testrunner.",
+  "description": "Bücher-Tracker ohne Abhängigkeiten; Tests laufen mit dem in Node eingebauten Testrunner. Playwright nur für den Rauchtest der Oberfläche.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "rauchtest": "node --test e2e/rauchtest.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }

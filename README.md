@@ -155,6 +155,18 @@ gespeicherten Antworten (`tests/fixtures/`) nachgebildet.
 npm test        # oder: node --test
 ```
 
+Dazu kommt ein **Rauchtest der Oberfläche** (`e2e/rauchtest.js`): Er startet die App in Chromium in
+iPhone-Größe, legt zwei Bücher an, trägt eine Seite ein, sichert als JSON, stellt die Sicherung
+auf einem leeren „Gerät“ wieder her und startet die App offline. Fehler in der Konsole lassen ihn
+scheitern. Dafür braucht es Playwright, aber nur als Werkzeug für den Test; die App selbst lädt nichts davon.
+
+```
+npm ci && npx playwright install chromium   # einmalig
+npm run rauchtest
+```
+
+Beides läuft auf GitHub bei jedem Pull Request automatisch (`.github/workflows/test.yml`).
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -163,7 +175,13 @@ npm test        # oder: node --test
 | `css/tokens-porto.css`, `css/components.css` | Stil Porto aus dem Castra-Designsystem: Farben, Schriften, Formen und Bausteine (Briefmarke, Stempel, Abrisskarte …). Nicht von Hand ändern, bei einem Update ersetzen |
 | `css/porto-formen.css`, `css/porto-seiten.css` | Porto-Formen (Zähnung, Lochreihen, Stempel-Häkchen …) und Seitenaufbauten (Regal, Album, Detailseite, Statistik, Leiste). Ebenfalls unverändert aus dem Porto-Paket |
 | `js/porto.js` | Porto-Helfer: Poststempel, Motive für Marken ohne Cover, Symbole, Bewegung |
-| `js/app.js` | Oberfläche: Liste, Dialoge, Ereignisse |
+| `js/app-basis.js` | Oberfläche, Teil 1: Zustand, Elemente, Speichern und Laden, Formularfelder, Daten ändern |
+| `js/app-regal.js` | Teil 2: Filter, Karte „Lese gerade“, Briefmarken, Regal, Größenregler |
+| `js/app-seiten.js` | Teil 3: Detailseite, Album, Statistik, Ansichten, `render()` |
+| `js/app-formular.js` | Teil 4: Dialog „Buch hinzufügen / bearbeiten“, Cover |
+| `js/app-suche.js` | Teil 5: Metadaten-Suche und ISBN-Scan |
+| `js/app-ereignisse.js` | Teil 6: Toast, Klicks und Eingaben, Zitate, Suche und Filter |
+| `js/app-einstellungen.js` | Teil 7: Fortschritt-Dialog, Einstellungen, Import/Export, Sicherung, Service Worker |
 | `js/model.js` | Datenmodell Werk/Ausgabe/Eintrag, Migration, Laden |
 | `js/isbn.js` | ISBN prüfen und umrechnen |
 | `js/list.js` | Filtern, Sortieren, Warteschlange |
