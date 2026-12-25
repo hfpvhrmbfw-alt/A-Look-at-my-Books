@@ -1,0 +1,30 @@
+# Läuft bei jedem Pull Request und nach jedem Merge auf main.
+#  1. npm test: alle Tests (Node bringt den Testrunner mit, nichts zu installieren)
+#  2. nur bei Pull Requests: Wurden App-Dateien geändert, muss VERSION in sw.js steigen.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: npm test
+      - name: Versionsnummer in sw.js erhöht?
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/check-sw-version.js "origin/$BASE_REF"
