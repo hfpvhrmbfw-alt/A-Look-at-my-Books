@@ -77,7 +77,7 @@ async function addBook(page, { title, author, status }) {
   await page.locator('#bookDialog').waitFor({ state: 'hidden' });
 }
 
-test('Start, Buch anlegen, Fortschritt, Sichern, Wiederherstellen, Offline-Start', async (t) => {
+test('Start, Buch anlegen, Fortschritt, Verleihen, Sichern, Wiederherstellen, Offline-Start', async (t) => {
   const a = await device();
 
   await t.test('App startet ohne Fehler', async () => {
@@ -99,6 +99,22 @@ test('Start, Buch anlegen, Fortschritt, Sichern, Wiederherstellen, Offline-Start
     const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('buecher-tracker.v2')));
     assert.equal(saved.entries.length, 2);
     assert.equal(saved.entries.find((e) => e.status === 'reading').progress.page, 120);
+  });
+
+  await t.test('Verleihen und zurückbekommen (Detailseite)', async () => {
+    await a.page.locator('.shelf-item button', { hasText: 'Kairos' }).click();
+    await a.page.getByRole('button', { name: 'Verleihen' }).click();
+    await a.page.locator('#loanTo').fill('Lisa');
+    await a.page.locator('#loanForm button[type="submit"]').click();
+    await assert.doesNotReject(a.page.getByText('An Lisa verliehen').waitFor());
+    await assert.doesNotReject(a.page.locator('.loan-now', { hasText: 'An Lisa' }).waitFor());
+    await a.page.getByRole('button', { name: 'Zurückbekommen' }).click();
+    await assert.doesNotReject(a.page.getByText('Von Lisa zurück').waitFor());
+    const saved = await a.page.evaluate(() => JSON.parse(localStorage.getItem('buecher-tracker.v2')));
+    const kairos = saved.entries.find((e) => e.status === 'backlog');
+    assert.equal(kairos.loan, null);
+    assert.equal(kairos.pastLoans[0].to, 'Lisa');
+    await a.page.locator('#viewDetail [data-action="back"]').click();
   });
 
   let backupFile;

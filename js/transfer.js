@@ -86,7 +86,7 @@
     'Titel', 'Untertitel', 'Autor:innen', 'Status', 'Besitzformat', 'Score', 'Priorität',
     'Fortschritt %', 'Begonnen', 'Beendet', 'Bewertung nach dem Lesen', 'ISBN-13', 'ISBN-10',
     'Verlag', 'Jahr der Ausgabe', 'Seiten', 'Einband/E-Book-Format', 'Reihe', 'Band',
-    'Originaltitel', 'Genres', 'Tags', 'Notizen', 'Hinzugefügt',
+    'Originaltitel', 'Genres', 'Tags', 'Notizen', 'Hinzugefügt', 'Verliehen an', 'Verliehen seit',
   ];
 
   function csvCell(value) {
@@ -117,6 +117,7 @@
         work.series, work.seriesNumber, work.originalTitle,
         work.genres.join(', '), entry.tags.join(', '), entry.notes,
         (entry.addedAt || '').slice(0, 10),
+        entry.loan ? entry.loan.to : '', (entry.loan && entry.loan.since) || '',
       ];
       lines.push(row.map(csvCell).join(';'));
     }

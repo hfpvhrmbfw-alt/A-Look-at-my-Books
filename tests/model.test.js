@@ -173,3 +173,34 @@ test('Zitate: anlegen mit optionaler Seite, leere ablehnen, entfernen', () => {
   assert.equal(entry.quotes.length, 1);
   assert.equal(Model.removeQuote(entry, 'gibt-es-nicht'), null);
 });
+
+test('Version 4: alte Einträge sind nicht verliehen, kaputte Ausleihen werden verworfen', () => {
+  const raw = { works: [{ id: 'w1', title: 'A' }], editions: [], entries: [
+    { id: 'e1', workId: 'w1' },
+    { id: 'e2', workId: 'w1', loan: { to: '  Lisa ', since: '2026-12-01' }, pastLoans: [{ to: 'Tom', since: 'gestern', returned: '2026-11-02' }, { to: ' ' }, null] },
+    { id: 'e3', workId: 'w1', loan: { to: '' } },
+  ] };
+  const s = Model.normalizeState(raw);
+  assert.equal(s.entries[0].loan, null);
+  assert.deepEqual(s.entries[0].pastLoans, []);
+  assert.deepEqual(s.entries[1].loan, { to: 'Lisa', since: '2026-12-01' });
+  assert.deepEqual(s.entries[1].pastLoans, [{ to: 'Tom', since: null, returned: '2026-11-02' }]);
+  assert.equal(s.entries[2].loan, null);
+});
+
+test('Verleihen und zurückbekommen: frühere Ausleihen bleiben, Namen als Vorschläge', () => {
+  const entry = Model.createEntry();
+  assert.equal(Model.lend(entry, { to: '  ', since: '2026-12-01' }), null);
+  assert.equal(Model.giveBack(entry, '2026-12-02'), null);
+  Model.lend(entry, { to: 'Lisa', since: '2026-12-01' });
+  assert.deepEqual(entry.loan, { to: 'Lisa', since: '2026-12-01' });
+  assert.deepEqual(Model.giveBack(entry, '2026-12-20'), { to: 'Lisa', since: '2026-12-01', returned: '2026-12-20' });
+  assert.equal(entry.loan, null);
+  // direkt weiterverliehen: die alte Ausleihe endet am neuen Tag
+  Model.lend(entry, { to: 'Tom', since: '2026-12-21' });
+  Model.lend(entry, { to: 'Ömer', since: '2026-12-24' });
+  assert.deepEqual(entry.pastLoans.map((l) => [l.to, l.returned]), [['Lisa', '2026-12-20'], ['Tom', '2026-12-24']]);
+  const state = Model.emptyState();
+  state.entries.push(entry, Object.assign(Model.createEntry(), { loan: { to: 'Anke', since: null } }));
+  assert.deepEqual(Model.borrowers(state), ['Anke', 'Lisa', 'Ömer', 'Tom']);
+});

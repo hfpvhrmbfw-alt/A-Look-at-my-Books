@@ -21,7 +21,8 @@
   'use strict';
 
   // Version 3 (12/2026): Einträge haben frühere Durchgänge (pastReads) und Zitate (quotes)
-  const VERSION = 3;
+  // Version 4 (12/2026): Verliehen an (loan) und frühere Ausleihen (pastLoans)
+  const VERSION = 4;
 
   // Status: interner Schlüssel -> angezeigter Text (Reihenfolge = Reihenfolge der Filter)
   const STATUSES = {
@@ -143,6 +144,8 @@
       tags: [],
       pastReads: [],           // frühere Durchgänge: [{ status: 'read'|'dropped', finalRating, progress }]
       quotes: [],              // Zitate: [{ id, text, page, addedAt }]
+      loan: null,              // verliehen: { to, since } oder null
+      pastLoans: [],           // frühere Ausleihen: [{ to, since, returned }]
       addedAt: new Date().toISOString(),
       finalRating: null,       // Bewertung nach dem Lesen (1–5), fließt nicht in den Score ein
       sources: {},
@@ -259,6 +262,10 @@
         entry.quotes = (Array.isArray(entry.quotes) ? entry.quotes : [])
           .filter((q) => q && typeof q === 'object' && typeof q.text === 'string' && q.text.trim())
           .map((q) => ({ id: q.id || newId(), text: q.text, page: q.page == null || q.page === '' ? null : String(q.page), addedAt: q.addedAt || null }));
+        entry.loan = cleanLoan(entry.loan);
+        entry.pastLoans = (Array.isArray(entry.pastLoans) ? entry.pastLoans : [])
+          .map((l) => { const c = cleanLoan(l); return c && Object.assign(c, { returned: isDay(l.returned) ? l.returned : null }); })
+          .filter(Boolean);
         return entry;
       });
     state.settings = mergeDefaults(clone(DEFAULT_SETTINGS), raw.settings || {});
@@ -340,6 +347,46 @@
     return { quote, index };
   }
 
+  /* ---------- Verliehen ---------- */
+
+  const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+  /** Ausleihe prüfen: Name Pflicht, Datum als 'YYYY-MM-DD' oder null. Sonst null. */
+  function cleanLoan(loan) {
+    if (!loan || typeof loan !== 'object') return null;
+    const to = String(loan.to == null ? '' : loan.to).trim();
+    if (!to) return null;
+    return { to, since: isDay(loan.since) ? loan.since : null };
+  }
+
+  /** Verleiht das Buch an `to` ab `since`. Gibt die Ausleihe zurück oder null (ohne Name). */
+  function lend(entry, { to, since }) {
+    const loan = cleanLoan({ to, since });
+    if (!loan) return null;
+    if (entry.loan) giveBack(entry, loan.since);
+    entry.loan = loan;
+    return loan;
+  }
+
+  /** Buch zurückbekommen: Die Ausleihe wandert mit Rückgabedatum in pastLoans. Gibt sie zurück oder null. */
+  function giveBack(entry, today) {
+    if (!entry.loan) return null;
+    const done = Object.assign({}, entry.loan, { returned: isDay(today) ? today : null });
+    entry.pastLoans = (entry.pastLoans || []).concat([done]);
+    entry.loan = null;
+    return done;
+  }
+
+  /** Alle Namen, an die schon einmal verliehen wurde (für Vorschläge), alphabetisch. */
+  function borrowers(state) {
+    const names = new Set();
+    for (const e of state.entries) {
+      if (e.loan) names.add(e.loan.to);
+      for (const l of e.pastLoans || []) names.add(l.to);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, 'de'));
+  }
+
   /* ---------- Hilfen für die Anzeige ---------- */
 
   /** Werk und Ausgaben zu einem Eintrag nachschlagen. */
@@ -361,5 +408,6 @@
     VERSION, KEYS, STATUSES, OPEN_STATUSES, OWNERSHIP, DEFAULT_SETTINGS,
     newId, emptyState, createWork, createEdition, createEntry,
     migrateV1, normalizeState, loadFromStorage, resolve, setSource, splitList, startReread, addQuote, removeQuote,
+    lend, giveBack, borrowers,
   };
 });

@@ -121,3 +121,13 @@ test('doppelte Bücher: gleiche ISBN oder gleicher Titel mit gleicher Autor:in',
   assert.equal(List.findDuplicate(shelf, { title: 'Winnetou I', authors: ['Karl May'] }), null);
   assert.equal(List.findDuplicate(shelf, { title: '', isbns: [] }), null);
 });
+
+test('Filter "Verliehen": nur Bücher mit laufender Ausleihe', () => {
+  const a = book('A', 'backlog', 'print');
+  const b = book('B', 'read', 'print');
+  Model.lend(b.entry, { to: 'Lisa', since: '2026-12-01' });
+  const c = book('C', 'read', 'both');
+  Model.lend(c.entry, { to: 'Tom', since: '2026-11-01' });
+  Model.giveBack(c.entry, '2026-12-01');
+  assert.deepEqual(List.filterBooks([a, b, c], { view: 'all', format: 'lent' }).map((x) => x.work.title), ['B']);
+});
