@@ -32,7 +32,7 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Verliehen an** (Detailseite, außer bei reinen E-Books): an wen und seit wann, „Zurückbekommen“ legt die Ausleihe
   in die Liste früherer Ausleihen. Im Regal trägt die Marke ein Schild „verliehen“, der Filter „Verliehen“ zeigt
   alle verliehenen Bücher (erscheint, sobald eins verliehen ist). Namen werden beim nächsten Mal vorgeschlagen.
-- **Größenregler** im Regal: Marken größer oder kleiner ziehen, bis nur noch der Briefmarkenbogen zu sehen ist.
+- **Größenregler** im Regal (Symbol neben „Leseliste / Archiv / Alle“ klappt ihn auf): Marken größer oder kleiner ziehen, bis nur noch der Briefmarkenbogen zu sehen ist.
   Geht auch mit zwei Fingern (am Mac mit der Zoom-Geste). Die Größe merkt sich jedes Gerät für sich.
 - **Jahresziel** (Einstellungen → Lesejahr): im Regal „2 / 24“, in der Statistik, ob du im Plan liegst.
 - **Erinnerung an die Sicherung**: Ist der letzte Export länger als 30 Tage her (oder gab es bei

@@ -117,6 +117,20 @@ test('Start, Buch anlegen, Fortschritt, Verleihen, Sichern, Wiederherstellen, Of
     await a.page.locator('#viewDetail [data-action="back"]').click();
   });
 
+  await t.test('Größenregler auf- und zuklappen', async () => {
+    const sizer = a.page.locator('#sizer');
+    assert.equal(await sizer.isVisible(), false);
+    await a.page.locator('#sizerBtn').click();
+    await sizer.waitFor();
+    const cols = () => a.page.evaluate(() => Number(document.getElementById('bookList').style.getPropertyValue('--cols')));
+    const before = await cols();
+    await a.page.locator('#sizeSmaller').click();
+    assert.equal(await cols(), before + 1);
+    await a.page.locator('#sizeBigger').click();
+    await a.page.locator('#sizerBtn').click();
+    await sizer.waitFor({ state: 'hidden' });
+  });
+
   let backupFile;
   await t.test('Export JSON liefert eine Sicherung', async () => {
     await a.page.locator('#settingsBtn').click();
