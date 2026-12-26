@@ -403,7 +403,8 @@ function renderRegal() {
   if (activeFolder) $('folderName').textContent = activeFolder.title;
 
   const list = visibleBooks();
-  $('sizer').hidden = !list.length;
+  sizerBtn.hidden = !list.length;
+  showSizer(sizerOpen);
   els.list.innerHTML = '';
   for (const group of groupedBooks(list)) {
     if (group.title) {
@@ -441,9 +442,19 @@ function renderRegal() {
 /* ---------- Größenregler im Regal, Rechnung in js/shelfsize.js ---------- */
 const SHELF_MS = 600;   // so lange gleiten die Marken an ihren neuen Platz
 const sizeRange = $('sizeRange');
+const sizerBtn = $('sizerBtn');
+let sizerOpen = false;   // beim Start eingeklappt
 let shelfSize = ShelfSize.load(localStorage);   // Reglerstellung, null = noch nie verstellt
 let shelfCols = 0;
 let shelfTimer = 0;
+
+/** Klappt den Regler auf oder zu; ohne Bücher bleibt er immer zu. */
+function showSizer(open) {
+  sizerOpen = open;
+  $('sizer').hidden = !open || sizerBtn.hidden;
+  sizerBtn.setAttribute('aria-expanded', String(!$('sizer').hidden));
+}
+sizerBtn.addEventListener('click', () => showSizer(!sizerOpen));
 
 /** Stellt Regler und Raster auf die gewählte Größe, ohne Bewegung. */
 function layoutShelf() {
@@ -458,12 +469,11 @@ function layoutShelf() {
   sizeRange.value = shelfSize ?? ShelfSize.valueFor(shelfCols, width);
   sizeRange.style.setProperty('--fill', `${sizeRange.value / ShelfSize.MAX * 100}%`);
   sizeRange.setAttribute('aria-valuetext', `${shelfCols} Spalten`);
-  $('sizeOut').textContent = `${shelfCols} Spalten`;
 }
 
-/** Marke, die beim Größenwechsel stehen bleibt: die oberste sichtbare, sobald der Regler weggescrollt ist. */
+/** Marke, die beim Größenwechsel stehen bleibt: die oberste sichtbare, sobald der Anfang des Regals weggescrollt ist. */
 function shelfAnchor() {
-  if ($('sizer').getBoundingClientRect().bottom >= 0) return null;
+  if (els.list.getBoundingClientRect().top >= 0) return null;
   return [...els.list.querySelectorAll('.shelf-item')].find((li) => li.getBoundingClientRect().bottom > 0) || null;
 }
 

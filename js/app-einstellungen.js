@@ -88,7 +88,7 @@ $('progressDoneBtn').addEventListener('click', () => {
   saveState();
   els.progressDialog.close();
   render();
-  showToast(`„${Model.resolve(state, entry).work.title}" ist jetzt im Archiv`);
+  showToast('ist jetzt im Archiv', null, Model.resolve(state, entry).work.title);
 });
 
 /* ====================================================================

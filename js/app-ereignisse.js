@@ -10,9 +10,14 @@
    Kurze Meldung (Toast)
    ==================================================================== */
 
-/** Kurze Meldung; mit `undo` (Funktion) erscheint "Rückgängig". */
-function showToast(text, undo = null) {
-  els.toastText.textContent = text;
+/**
+ * Kurze Meldung; mit `undo` (Funktion) erscheint "Rückgängig".
+ * `title` (Buchtitel) steht fett davor und wird gekürzt, wenn der Platz nicht reicht.
+ */
+function showToast(text, undo = null, title = '') {
+  els.toastText.replaceChildren();
+  if (title) els.toastText.append(el('span', 'toast-title', title), ' ');
+  els.toastText.append(el('span', 'toast-msg', text));
   undoAction = typeof undo === 'function' ? undo : null;
   els.toastUndo.hidden = !undoAction;
   els.toast.hidden = false;
@@ -170,13 +175,13 @@ function rereadBook(book) {
   Model.setSource(entry, 'status', 'manual');
   saveState();
   render();
-  showToast(`„${book.title}": neuer Durchgang begonnen`, () => {
+  showToast('neu begonnen', () => {
     const i = state.entries.findIndex((e) => e.id === before.id);
     if (i !== -1) state.entries[i] = before;
     saveState();
     hideToast();
     render();
-  });
+  }, book.title);
 }
 
 /** "Als gelesen stempeln": Status Gelesen, 100 %, Enddatum heute; der Stempel schlägt auf. */
@@ -187,7 +192,7 @@ function stampAsRead(book) {
   Progress.markRead(entry.progress, totalPagesOf(entry), Progress.today());
   saveState();
   render();
-  showToast(`„${book.title}" gestempelt`);
+  showToast('gestempelt', null, book.title);
 }
 
 // Regal: Antippen einer Marke oder der Abrisskarte öffnet die Detailseite, Knöpfe führen ihre Aktion aus

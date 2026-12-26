@@ -151,7 +151,12 @@
     }
     .shelf > li { transform-origin: 0 0; }
 
-    /* Größenregler über dem Regal */
+    /* Größenregler über dem Regal, eingeklappt hinter dem Symbol neben den Ansichten */
+    .views-row { display: flex; align-items: center; gap: 4px; }
+    .views-row .views { flex: 1; min-width: 0; }
+    .views-row .iconbtn { flex: none; margin: 0 -8px 0 0; }
+    .views-row .iconbtn[aria-expanded="true"] { background: var(--sunken); }
+    .sizer[hidden] { display: none; }
     .sizer { display: flex; align-items: center; gap: 6px; margin: 12px 0 -10px; max-width: 520px; }
     .sizer .iconbtn { flex: none; margin: 0; color: var(--muted); }
     .sizer input {
@@ -163,7 +168,6 @@
     .sizer input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--accent); }
     .sizer input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
     .sizer input::-moz-range-thumb { box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
-    .sizer output { flex: none; min-width: 76px; text-align: right; font: 600 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 
     /* Gruppen-Überschriften (Lese gerade / Als Nächstes / Backlog): Porto-Eyebrow mit laufender Nummer */
     .group-head { counter-increment: grp; margin: 10px 0 -8px; }
@@ -595,20 +599,31 @@
     /* Kurze Bestätigungsmeldung unten (z. B. "Buch gelöscht – Rückgängig") */
     .toast {
       position: fixed;
-      left: 50%;
-      bottom: calc(96px + env(safe-area-inset-bottom));
-      transform: translateX(-50%);
+      /* mittig über margin: mit left: 50% dürfte die Meldung nur halb so breit wie der Bildschirm werden */
+      left: 0;
+      right: 0;
+      width: fit-content;
+      margin-inline: auto;
+      bottom: calc(92px + env(safe-area-inset-bottom));
       background: var(--ink);
       color: var(--bg);
-      border-radius: var(--r-control);
+      border-radius: 18px;
       box-shadow: var(--shadow);
-      padding: 8px 10px 8px 20px;
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 14px;
+      line-height: 1.35;
       display: flex;
       gap: 12px;
       align-items: center;
       z-index: 20;
       max-width: calc(100% - 32px);
     }
+    /* Text einzeilig: ein langer Titel wird gekürzt, was passiert ist bleibt immer lesbar */
+    .toast > span { padding: 10px 0; min-width: 0; }
+    .toast .toast-text { display: flex; gap: 5px; }
+    .toast-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast-title + .toast-msg { flex: none; }
     .toast-update {
       top: calc(12px + env(safe-area-inset-top));
       bottom: auto;
@@ -625,6 +640,7 @@
       text-decoration-thickness: 2px;
       text-underline-offset: 3px;
       cursor: pointer;
+      flex: none;
       padding: 8px 4px;
     }
 
@@ -660,7 +676,7 @@
       /* Antippbare Flächen mindestens 44 px hoch (Apple-Empfehlung) */
       .btn, .chip, .control select { min-height: 44px; }
       .check, .check-line { min-height: 44px; }
-      .toast button { min-height: 44px; padding: 12px 8px; }
+      .toast button { min-height: 44px; padding: 12px 8px; margin-right: -8px; }
       .btn-link { min-height: 44px; }
       /* Pillen-Umschalter (Leseliste/Archiv/Alle, Woche/Monat/Jahr) und Leiste unten */
       .pillseg button, .views [role="tab"], .app-dock .pillbar button, .quick-progress input { min-height: 44px; }
@@ -736,7 +752,11 @@
     </div>
 
     <!-- Ansicht: offene Bücher (Leseliste), Archiv (Gelesen/Abgebrochen) oder alle -->
-    <div class="pillseg views" id="views" role="tablist" aria-label="Ansicht"></div>
+    <div class="views-row">
+      <div class="pillseg views" id="views" role="tablist" aria-label="Ansicht"></div>
+      <!-- Klappt den Größenregler auf und zu: eine große und zwei kleine Marken -->
+      <button type="button" class="iconbtn" id="sizerBtn" aria-label="Größe der Marken" aria-expanded="false" aria-controls="sizer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="9" height="15" rx="1"/><rect x="15.5" y="4.5" width="5" height="6" rx="1"/><rect x="15.5" y="13.5" width="5" height="6" rx="1"/></svg></button>
+    </div>
 
     <!-- Aus dem Album gewählte Mappe: Antippen hebt die Auswahl wieder auf -->
     <div class="folder-chip" id="folderChip" hidden><button type="button" class="chip" id="folderClear" aria-pressed="true" aria-label="Mappe abwählen">Mappe <b id="folderName"></b><span aria-hidden="true">×</span></button></div>
@@ -779,12 +799,11 @@
       </div>
     </div>
 
-    <!-- Größe der Marken: links kleiner, rechts größer (Rechnung in js/shelfsize.js) -->
-    <div class="sizer" id="sizer">
-      <button type="button" class="iconbtn" id="sizeSmaller" aria-label="Marken kleiner"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="6" height="6" rx="1"/><rect x="13.5" y="4.5" width="6" height="6" rx="1"/><rect x="4.5" y="13.5" width="6" height="6" rx="1"/><rect x="13.5" y="13.5" width="6" height="6" rx="1"/></svg></button>
+    <!-- Größe der Marken, eingeklappt bis zum Tipp auf #sizerBtn: links kleiner, rechts größer (Rechnung in js/shelfsize.js) -->
+    <div class="sizer" id="sizer" hidden>
+      <button type="button" class="iconbtn" id="sizeSmaller" aria-label="Marken kleiner"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx=".6"/><rect x="10" y="4" width="4" height="4" rx=".6"/><rect x="16" y="4" width="4" height="4" rx=".6"/><rect x="4" y="10" width="4" height="4" rx=".6"/><rect x="10" y="10" width="4" height="4" rx=".6"/><rect x="16" y="10" width="4" height="4" rx=".6"/><rect x="4" y="16" width="4" height="4" rx=".6"/><rect x="10" y="16" width="4" height="4" rx=".6"/><rect x="16" y="16" width="4" height="4" rx=".6"/></svg></button>
       <input type="range" id="sizeRange" min="0" max="1000" value="1000" aria-label="Größe der Marken">
-      <button type="button" class="iconbtn" id="sizeBigger" aria-label="Marken größer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="1.5"/></svg></button>
-      <output id="sizeOut" for="sizeRange"></output>
+      <button type="button" class="iconbtn" id="sizeBigger" aria-label="Marken größer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3h15v18h-15z" stroke-dasharray="0 3" stroke-linecap="round"/><rect x="7.5" y="6" width="9" height="12"/><circle cx="12" cy="10.5" r="1.6"/></svg></button>
     </div>
 
     <!-- Bücher werden per JavaScript eingefügt: Gruppen-Überschriften, "Lese gerade" als Abrisskarte, sonst Marken -->
@@ -1174,7 +1193,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" hidden>
-    <span id="toastText"></span>
+    <span class="toast-text" id="toastText"></span>
     <button type="button" id="toastUndo">Rückgängig</button>
   </div>
 
