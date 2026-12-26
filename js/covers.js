@@ -57,6 +57,9 @@
     return tx('readwrite', (s) => s.delete(id));
   }
 
+  /** Schon geladene Object-URL (ohne Warten), sonst null. */
+  const cached = (id) => urlCache.get(id) || null;
+
   /** Object-URL eines gespeicherten Covers (oder null). */
   async function url(id) {
     if (!id) return null;
@@ -109,5 +112,5 @@
     }
   }
 
-  root.Covers = { put, get, all, remove, url, shrink, download };
+  root.Covers = { put, get, all, remove, url, cached, shrink, download };
 })(typeof self !== 'undefined' ? self : this);

@@ -217,10 +217,19 @@ function coverStamp(book, { tag = 'span', big = false, scope = 'regal', classNam
   const { entry, work } = book;
   const stamp = el(tag, `stamp ${className}`.trim());
   if (tag === 'span') stamp.setAttribute('aria-hidden', 'true');
-  // Motiv sofort zeigen, ein gespeichertes Cover ersetzt es, sobald es geladen ist
-  stamp.innerHTML = Porto.motif(motifFor(work.id));
+  // Motiv sofort zeigen, ein gespeichertes Cover ersetzt es, sobald es geladen ist.
+  // Ist das Cover schon einmal geladen worden, kommt es gleich hinein (kein Flackern beim Neuzeichnen).
   const coverId = coverIdOf(entry);
-  if (coverId) {
+  const ready = coverId && Covers.cached(coverId);
+  if (ready) {
+    const img = el('img', 'stamp-img');
+    img.alt = '';
+    img.src = ready;
+    stamp.appendChild(img);
+  } else {
+    stamp.innerHTML = Porto.motif(motifFor(work.id));
+  }
+  if (coverId && !ready) {
     Covers.url(coverId).then((u) => {
       if (!u) return;
       const img = el('img', 'stamp-img');
