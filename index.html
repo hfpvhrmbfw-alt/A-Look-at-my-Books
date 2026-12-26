@@ -319,6 +319,7 @@
     .app-dock .pillbar button[aria-pressed="true"] { background: none; }
     .app-dock .pillbar .lbl {
       display: inline-block; overflow: hidden; white-space: nowrap;
+      line-height: 1.5; /* overflow: hidden schneidet sonst Unterlängen ab (das "g" in Regal) */
       max-width: 8em; margin-left: 7px; opacity: 1;
       transition: max-width var(--dur-blatt) var(--ease-glide), margin-left var(--dur-blatt) var(--ease-glide), opacity var(--dur-blatt) ease-out;
     }
