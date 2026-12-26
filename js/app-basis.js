@@ -573,7 +573,7 @@ function deleteBook(id) {
   }
   saveState();
   render();
-  showToast(`„${work.title}" gelöscht`, undoDelete);
+  showToast('gelöscht', undoDelete, work.title);
 }
 
 /** Stellt das zuletzt gelöschte Buch an seiner alten Position wieder her. */

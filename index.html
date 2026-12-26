@@ -595,20 +595,31 @@
     /* Kurze Bestätigungsmeldung unten (z. B. "Buch gelöscht – Rückgängig") */
     .toast {
       position: fixed;
-      left: 50%;
-      bottom: calc(96px + env(safe-area-inset-bottom));
-      transform: translateX(-50%);
+      /* mittig über margin: mit left: 50% dürfte die Meldung nur halb so breit wie der Bildschirm werden */
+      left: 0;
+      right: 0;
+      width: fit-content;
+      margin-inline: auto;
+      bottom: calc(92px + env(safe-area-inset-bottom));
       background: var(--ink);
       color: var(--bg);
-      border-radius: var(--r-control);
+      border-radius: 18px;
       box-shadow: var(--shadow);
-      padding: 8px 10px 8px 20px;
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 14px;
+      line-height: 1.35;
       display: flex;
       gap: 12px;
       align-items: center;
       z-index: 20;
       max-width: calc(100% - 32px);
     }
+    /* Text einzeilig: ein langer Titel wird gekürzt, was passiert ist bleibt immer lesbar */
+    .toast > span { padding: 10px 0; min-width: 0; }
+    .toast .toast-text { display: flex; gap: 5px; }
+    .toast-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toast-title + .toast-msg { flex: none; }
     .toast-update {
       top: calc(12px + env(safe-area-inset-top));
       bottom: auto;
@@ -625,6 +636,7 @@
       text-decoration-thickness: 2px;
       text-underline-offset: 3px;
       cursor: pointer;
+      flex: none;
       padding: 8px 4px;
     }
 
@@ -660,7 +672,7 @@
       /* Antippbare Flächen mindestens 44 px hoch (Apple-Empfehlung) */
       .btn, .chip, .control select { min-height: 44px; }
       .check, .check-line { min-height: 44px; }
-      .toast button { min-height: 44px; padding: 12px 8px; }
+      .toast button { min-height: 44px; padding: 12px 8px; margin-right: -8px; }
       .btn-link { min-height: 44px; }
       /* Pillen-Umschalter (Leseliste/Archiv/Alle, Woche/Monat/Jahr) und Leiste unten */
       .pillseg button, .views [role="tab"], .app-dock .pillbar button, .quick-progress input { min-height: 44px; }
@@ -1174,7 +1186,7 @@
   </div>
 
   <div class="toast" id="toast" role="status" hidden>
-    <span id="toastText"></span>
+    <span class="toast-text" id="toastText"></span>
     <button type="button" id="toastUndo">Rückgängig</button>
   </div>
 
