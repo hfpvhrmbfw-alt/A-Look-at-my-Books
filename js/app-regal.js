@@ -115,6 +115,8 @@ function renderFilters() {
   els.formatFilters.innerHTML = '';
   for (const [key, f] of Object.entries(List.FORMAT_FILTERS)) {
     const count = List.filterBooks(books, { view: activeView, status: activeFilter, format: key }).length;
+    // "Verliehen" nur zeigen, wenn überhaupt etwas verliehen ist (oder der Filter gerade an ist)
+    if (key === 'lent' && !books.some((b) => b.entry.loan) && activeFormat !== 'lent') continue;
     els.formatFilters.appendChild(chip('chip chip-format', 'format', key, f.label, count, activeFormat === key));
   }
 }
@@ -228,6 +230,7 @@ function coverStamp(book, { tag = 'span', big = false, scope = 'regal', classNam
     });
   }
   if (plain) return stamp;
+  if (entry.loan) stamp.appendChild(el('span', 'lent-tag', 'verliehen'));
   if (isDone(book.status)) {
     const end = entry.progress.endDate;
     const d = end ? new Date(end + 'T00:00:00') : null;
@@ -269,7 +272,8 @@ function shelfItem(book, inQueue = false) {
   const stamp = coverStamp(book, { tag: 'button', big: true, className: 'lift' });
   stamp.type = 'button';
   stamp.dataset.open = book.id;
-  stamp.setAttribute('aria-label', `${book.title}${book.author ? ' von ' + book.author : ''}, ${STATUSES[book.status] || ''}. Details öffnen`);
+  const lent = book.entry.loan ? `, verliehen an ${book.entry.loan.to}` : '';
+  stamp.setAttribute('aria-label', `${book.title}${book.author ? ' von ' + book.author : ''}, ${STATUSES[book.status] || ''}${lent}. Details öffnen`);
   const cap = el('span', 'stamp-cap');
   cap.appendChild(el('span', 'stamp-title', book.title));
   const sub = el('span', 'stamp-sub');

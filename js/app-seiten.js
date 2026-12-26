@@ -160,6 +160,33 @@ function renderDetail(id) {
   qs.appendChild(actionBtn('Zitat hinzufügen', 'quote-add'));
   view.appendChild(qs);
 
+  // Verliehen: bei allem außer reinen E-Books (Besitz ist oft nicht angegeben), oder wenn es schon Ausleihen gibt
+  const past = entry.pastLoans || [];
+  if (entry.loan || past.length || entry.ownership !== 'ebook') {
+    const ls = el('section', 'detail-section');
+    ls.appendChild(el('h2', 'detail-head', 'Verliehen'));
+    if (entry.loan) {
+      const since = entry.loan.since;
+      const days = since ? Math.round((new Date(Progress.today() + 'T00:00:00') - new Date(since + 'T00:00:00')) / 864e5) : null;
+      const when = since ? ` seit ${formatDate(since)}` + (days > 0 ? ` (${days} ${days === 1 ? 'Tag' : 'Tage'})` : '') : '';
+      ls.appendChild(el('p', 'loan-now', `An ${entry.loan.to}${when}`));
+      ls.appendChild(actionBtn('Zurückbekommen', 'loan-return', 'btn-primary'));
+    } else {
+      ls.appendChild(actionBtn('Verleihen', 'loan-add'));
+    }
+    if (past.length) {
+      const ul = el('ul', 'rounds');
+      past.slice().reverse().forEach((l) => {
+        const li = el('li');
+        li.appendChild(el('span', null, l.to));
+        li.appendChild(el('span', 'loan-span', [l.since, l.returned].map((d) => (d ? formatDate(d) : '?')).join(' bis ')));
+        ul.appendChild(li);
+      });
+      ls.appendChild(ul);
+    }
+    view.appendChild(ls);
+  }
+
   // Frühere Durchgänge (neueste zuerst)
   if ((entry.pastReads || []).length) {
     const box = el('section', 'detail-section');

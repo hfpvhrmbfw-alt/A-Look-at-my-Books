@@ -242,6 +242,14 @@
     .rounds { list-style: none; margin: 0; padding: 0; }
     .rounds li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
     .rounds li:last-child { border-bottom: 0; }
+    .rounds .loan-span { color: var(--muted); font-size: 13px; }
+    .loan-now { margin: 0 0 12px; font-size: 15px; }
+    /* Kleines Schild "verliehen" oben rechts auf der Marke (Regal, Album, Detailseite) */
+    .stamp .lent-tag {
+      position: absolute; z-index: 3; top: calc(var(--stamp-pad, 12px) + 6px); right: calc(var(--stamp-pad, 12px) + 6px);
+      padding: 3px 6px; border-radius: 4px; background: var(--tanne); color: var(--tanne-ink);
+      font: 600 9.5px/1.1 var(--font-label); letter-spacing: .08em; text-transform: uppercase; pointer-events: none;
+    }
     .quotes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
     .quotes li { display: flex; gap: 8px; align-items: start; background: var(--surface); border-radius: var(--r-card); padding: 14px 8px 14px 16px; }
     .quotes blockquote { flex: 1; margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--accent); }
@@ -1074,6 +1082,28 @@
       <div class="dialog-actions">
         <button type="button" class="btn" id="quoteCancelBtn">Abbrechen</button>
         <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Verleihen: an wen, seit wann (js/app-ereignisse.js, Regeln in js/model.js) -->
+  <dialog id="loanDialog" aria-labelledby="loanTitle">
+    <form class="dialog-form" id="loanForm" method="dialog" novalidate>
+      <h2 id="loanTitle">Verleihen</h2>
+      <p class="book-sub" id="loanBook"></p>
+      <div class="field">
+        <label for="loanTo">An wen?</label>
+        <input id="loanTo" type="text" list="borrowerList" autocomplete="off" enterkeyhint="done">
+        <datalist id="borrowerList"></datalist>
+      </div>
+      <div class="field">
+        <label for="loanSince">Seit</label>
+        <input id="loanSince" type="date">
+      </div>
+      <p class="error" id="loanError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="loanCancelBtn">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Verleihen</button>
       </div>
     </form>
   </dialog>

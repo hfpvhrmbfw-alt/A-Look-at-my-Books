@@ -17,12 +17,13 @@
     all: { label: 'Alle', statuses: ['reading', 'next', 'backlog', 'read', 'dropped'] },
   };
 
-  // Formatfilter: welche Besitzformate passen
+  // Formatfilter: welche Besitzformate passen (dazu "Verliehen")
   const FORMAT_FILTERS = {
     all: { label: 'Alle Formate', match: () => true },
     ebook: { label: 'E-Book', match: (o) => o === 'ebook' || o === 'both' },
     print: { label: 'Print', match: (o) => o === 'print' || o === 'both' },
     none: { label: 'Nicht im Besitz', match: (o) => o === 'none' },
+    lent: { label: 'Verliehen', match: (o, entry) => Boolean(entry && entry.loan) },
   };
 
   /** Text für Vergleiche vereinfachen: Kleinbuchstaben, Akzente entfernen. */
@@ -66,7 +67,7 @@
       const status = b.entry.status;
       if (!view.statuses.includes(status)) return false;
       if (opts.status && opts.status !== 'all' && status !== opts.status) return false;
-      if (!format.match(b.entry.ownership)) return false;
+      if (!format.match(b.entry.ownership, b.entry)) return false;
       if (genre && !genresOf(b).some((g) => normalize(g) === genre)) return false;
       if (opts.minScore != null && opts.scoreOf) {
         const score = opts.scoreOf(b);

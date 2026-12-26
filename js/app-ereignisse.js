@@ -146,6 +146,8 @@ function runBookAction(action, id, delta) {
   if (action === 'reread') rereadBook(book);
   if (action === 'quote-add') openQuote(book);
   if (action === 'quote-delete') deleteQuote(book, delta);
+  if (action === 'loan-add') openLoan(book);
+  if (action === 'loan-return') returnLoan(book);
   if (action === 'move') {
     if (List.moveInQueue(state.entries, id, Number(delta))) {
       saveState();
@@ -208,6 +210,48 @@ $('viewDetail').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
   if (btn && !btn.disabled) runBookAction(btn.dataset.action, $('viewDetail').dataset.id, btn.dataset.delta || btn.dataset.quote);
 });
+
+/* ---------- Verliehen (Detailseite), Regeln in js/model.js ---------- */
+let loanId = null; // Eintrag im Verleihen-Dialog
+function openLoan(book) {
+  loanId = book.id;
+  $('loanBook').textContent = book.title;
+  $('loanTo').value = '';
+  $('loanSince').value = Progress.today();
+  $('loanError').textContent = '';
+  $('borrowerList').replaceChildren(...Model.borrowers(state).map((n) => { const o = document.createElement('option'); o.value = n; return o; }));
+  $('loanDialog').showModal();
+  $('loanTo').focus();
+}
+$('loanForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const entry = state.entries.find((x) => x.id === loanId);
+  if (!entry) return;
+  if (!Model.lend(entry, { to: $('loanTo').value, since: $('loanSince').value || null })) {
+    $('loanError').textContent = 'Bitte eintragen, an wen.';
+    $('loanTo').focus();
+    return;
+  }
+  saveState();
+  $('loanDialog').close();
+  render();
+  showToast(`An ${entry.loan.to} verliehen`);
+});
+$('loanCancelBtn').addEventListener('click', () => $('loanDialog').close());
+$('loanDialog').addEventListener('click', (e) => { if (e.target === $('loanDialog')) $('loanDialog').close(); });
+function returnLoan(book) {
+  const before = JSON.parse(JSON.stringify({ loan: book.entry.loan, pastLoans: book.entry.pastLoans }));
+  const done = Model.giveBack(book.entry, Progress.today());
+  if (!done) return;
+  saveState();
+  render();
+  showToast(`Von ${done.to} zurück`, () => {
+    const entry = state.entries.find((x) => x.id === book.id);
+    if (entry) Object.assign(entry, before);
+    saveState();
+    render();
+  });
+}
 
 /* ---------- Zitate (Detailseite) ---------- */
 let quoteId = null; // Eintrag im Zitat-Dialog

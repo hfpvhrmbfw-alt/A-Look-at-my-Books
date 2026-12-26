@@ -29,6 +29,9 @@ Ein Bücher-Tracker mit Leseliste, ohne Abhängigkeiten und ohne Build:
 - **Nochmal lesen** (Detailseite eines gelesenen oder abgebrochenen Buchs): Der bisherige Durchgang
   bleibt mit Daten, Verlauf und Bewertung erhalten und zählt weiter in der Statistik.
 - **Zitate** je Buch (Detailseite) mit optionaler Seite; im Album liegt eine Mappe „Zitate“.
+- **Verliehen an** (Detailseite, außer bei reinen E-Books): an wen und seit wann, „Zurückbekommen“ legt die Ausleihe
+  in die Liste früherer Ausleihen. Im Regal trägt die Marke ein Schild „verliehen“, der Filter „Verliehen“ zeigt
+  alle verliehenen Bücher (erscheint, sobald eins verliehen ist). Namen werden beim nächsten Mal vorgeschlagen.
 - **Größenregler** im Regal: Marken größer oder kleiner ziehen, bis nur noch der Briefmarkenbogen zu sehen ist.
   Geht auch mit zwei Fingern (am Mac mit der Zoom-Geste). Die Größe merkt sich jedes Gerät für sich.
 - **Jahresziel** (Einstellungen → Lesejahr): im Regal „2 / 24“, in der Statistik, ob du im Plan liegst.
@@ -156,7 +159,7 @@ npm test        # oder: node --test
 ```
 
 Dazu kommt ein **Rauchtest der Oberfläche** (`e2e/rauchtest.js`): Er startet die App in Chromium in
-iPhone-Größe, legt zwei Bücher an, trägt eine Seite ein, sichert als JSON, stellt die Sicherung
+iPhone-Größe, legt zwei Bücher an, trägt eine Seite ein, verleiht ein Buch und bekommt es zurück, sichert als JSON, stellt die Sicherung
 auf einem leeren „Gerät“ wieder her und startet die App offline. Fehler in der Konsole lassen ihn
 scheitern. Dafür braucht es Playwright, aber nur als Werkzeug für den Test; die App selbst lädt nichts davon.
 
