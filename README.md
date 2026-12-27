@@ -89,8 +89,9 @@ Die installierte Version steht in den *Einstellungen* ganz unten („App-Version
 
 ## Icon ersetzen
 
-Die Icons in `icons/` sind Platzhalter (schwarzes „B“ auf Signal-Orange). Zum Ersetzen vier PNG-Dateien
-mit denselben Namen und Größen ablegen:
+Das Icon ist ein Poststempel mit aufgeschlagenem Buch, orange auf Sand. Vorlage ist `icons/icon.svg`
+(zugleich das Symbol im Browser-Tab). Zum Ersetzen die Vorlage und vier PNG-Dateien mit denselben Namen
+und Größen ablegen:
 
 | Datei | Größe | Hinweis |
 | --- | --- | --- |
