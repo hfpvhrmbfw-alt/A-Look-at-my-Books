@@ -62,7 +62,26 @@ ${bottom ? `<text font-size="8.5" letter-spacing="1.4"><textPath href="#${id}b" 
   M.raute = () => { let o = `<rect width="100" height="150" fill="var(--tanne)"/>`; const c = ['var(--accent)', 'var(--senf)', 'var(--paper)'];
     for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) { const cx = 12.5 + x * 25, cy = 12.5 + y * 25; o += `<path d="M${cx} ${cy - 11} L${cx + 11} ${cy} L${cx} ${cy + 11} L${cx - 11} ${cy}Z" fill="${c[(x + y) % 3]}"/><circle cx="${cx}" cy="${cy}" r="3" fill="var(--tanne)"/>`; }
     return o; };
-  const motif = (name, cls = 'stamp-img') => `<svg class="${cls}" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(M[name] || M.streifen)()}</svg>`;
+  // Jedes Motiv steht nur einmal im Dokument (unsichtbarer Vorrat), jede Marke verweist mit <use> darauf.
+  // Spart auf schwächeren Geräten viel Arbeit: "punkte" allein hat fast 300 Kreise.
+  // Die Farben (var(--senf) …) folgen weiter dem hellen oder dunklen Modus.
+  let sprite = null;
+  function motifRef(name) {
+    if (!M[name]) name = 'streifen';
+    if (!sprite) {
+      sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      sprite.setAttribute('aria-hidden', 'true');
+      sprite.setAttribute('width', '0');
+      sprite.setAttribute('height', '0');
+      sprite.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      sprite.innerHTML = '<defs></defs>';
+      document.body.appendChild(sprite);
+    }
+    const id = 'porto-motiv-' + name;
+    if (!sprite.querySelector('#' + id)) sprite.firstChild.insertAdjacentHTML('beforeend', `<g id="${id}">${M[name]()}</g>`);
+    return id;
+  }
+  const motif = (name, cls = 'stamp-img') => `<svg class="${cls}" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#${motifRef(name)}"/></svg>`;
 
   function countTo(el, to, ms = 600) {
     const from = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.')) || 0;
